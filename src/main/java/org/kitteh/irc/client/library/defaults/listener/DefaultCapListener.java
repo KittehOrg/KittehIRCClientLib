@@ -145,6 +145,9 @@ public class DefaultCapListener extends AbstractDefaultListenerBase {
                 List<CapabilityState> statesRemaining = new ArrayList<>(this.getClient().getCapabilityManager().getSupportedCapabilities());
                 statesRemaining.removeAll(capabilityStateList);
                 this.getClient().getCapabilityManager().setSupportedCapabilities(statesRemaining);
+                this.getClient().getCapabilityManager().updateCapabilities(capabilityStateList.stream()
+                        .<CapabilityState>map(state -> new DefaultCapabilityState(this.getClient(), '-' + state.getName()))
+                        .toList());
                 responseEvent = new CapabilitiesDeletedSupportedEvent(this.getClient(), event.getSource(), this.getClient().getCapabilityManager().isNegotiating(), capabilityStateList);
                 this.fire(responseEvent);
                 break;
