@@ -63,9 +63,13 @@ public class DefaultModeListener extends AbstractDefaultListenerBase {
             this.trackException(event, "Channel mode info message too short");
             return;
         }
-        Channel channel = this.getTracker().getChannel(event.getParameters().get(1)).orElse(null);
+        String channelName = event.getParameters().get(1);
+        Channel channel = this.getTracker().getTrackedChannel(channelName).orElse(null);
         if (channel == null) {
-            this.trackException(event, "Channel mode info message sent for invalid channel name");
+            if (!this.getClient().getServerInfo().isValidChannelFromServer(channelName)) {
+                this.trackException(event, "Channel mode info message sent for invalid channel name");
+            }
+            // Untracked channels don't get modes updated, and servers may hide parameters (such as keys) from non-members
             return;
         }
         ModeStatusList<ChannelMode> statusList;

@@ -18,6 +18,7 @@ import org.kitteh.irc.client.library.element.Actor;
 import org.kitteh.irc.client.library.element.ISupportParameter;
 import org.kitteh.irc.client.library.element.User;
 import org.kitteh.irc.client.library.element.mode.ChannelMode;
+import org.kitteh.irc.client.library.element.mode.ModeStatusList;
 import org.kitteh.irc.client.library.element.mode.ChannelUserMode;
 import org.kitteh.irc.client.library.event.channel.ChannelInviteEvent;
 import org.kitteh.irc.client.library.event.channel.ChannelModeEvent;
@@ -586,6 +587,45 @@ public class DefaultEventListenerTest {
         this.fireLine(":Op!op@meow.test MODE #meow +k");
         Mockito.verify(this.eventManager, Mockito.never()).callEvent(Mockito.any(ChannelModeEvent.class));
         Mockito.verify(this.exceptionListener, Mockito.times(1)).queue(Mockito.argThat(this.exception(KittehServerMessageException.class, "Missing parameter for mode +k")));
+    }
+
+    /**
+     * Tests RPL_CHANNELMODEIS for a tracked channel: modes are updated.
+     */
+    @Test
+    public void testChannelModeIsTracked() {
+        this.joinSelfDifferentCase();
+        Mockito.when(this.serverInfo.getChannelModes()).thenReturn(List.of(
+                new DefaultChannelMode(this.client, 'k', ChannelMode.Type.B_PARAMETER_ALWAYS),
+                new DefaultChannelMode(this.client, 'n', ChannelMode.Type.D_PARAMETER_NEVER)));
+        this.fireLine(":irc.network 324 Kitteh #meow +nk secret");
+        ModeStatusList<ChannelMode> modes = this.actorTracker.getTrackedChannel("#meow").orElseThrow().getModes();
+        Assertions.assertTrue(modes.containsMode('n'));
+        Assertions.assertEquals("secret", modes.getByMode('k').getFirst().getParameter().orElseThrow());
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
+     * Tests RPL_CHANNELMODEIS for an untracked channel with the key hidden, as some servers send to non-members: ignored.
+     */
+    @Test
+    public void testChannelModeIsUntrackedHiddenKey() {
+        this.joinSelfDifferentCase();
+        Mockito.when(this.serverInfo.getChannelModes()).thenReturn(List.of(
+                new DefaultChannelMode(this.client, 'k', ChannelMode.Type.B_PARAMETER_ALWAYS),
+                new DefaultChannelMode(this.client, 'l', ChannelMode.Type.C_PARAMETER_ON_SET)));
+        this.fireLine(":irc.network 324 Kitteh #other +lk");
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
+     * Tests RPL_CHANNELMODEIS for an invalid channel name: reported.
+     */
+    @Test
+    public void testChannelModeIsInvalidChannel() {
+        this.setUpSelf(false);
+        this.fireLine(":irc.network 324 Kitteh notachannel +n");
+        Mockito.verify(this.exceptionListener, Mockito.times(1)).queue(Mockito.argThat(this.exception(KittehServerMessageException.class, "Channel mode info message sent for invalid channel name")));
     }
 
     /**
