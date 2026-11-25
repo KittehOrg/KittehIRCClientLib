@@ -70,7 +70,7 @@ public class DefaultModeListener extends AbstractDefaultListenerBase {
         }
         ModeStatusList<ChannelMode> statusList;
         try {
-            statusList = DefaultModeStatusList.fromChannel(this.getClient(), StringUtil.combineSplit(event.getParameters().toArray(new String[0]), 2));
+            statusList = DefaultModeStatusList.fromChannel(this.getClient(), StringUtil.combineSplit(event.getParameters().toArray(new String[0]), 2), problem -> this.trackException(event, problem));
         } catch (IllegalArgumentException e) {
             this.trackException(event, e.getMessage());
             return;
@@ -100,10 +100,13 @@ public class DefaultModeListener extends AbstractDefaultListenerBase {
             Channel channel = ((MessageTargetInfo.ChannelInfo) messageTargetInfo).getChannel();
             ModeStatusList<ChannelMode> statusList;
             try {
-                statusList = DefaultModeStatusList.fromChannel(this.getClient(), StringUtil.combineSplit(event.getParameters().toArray(new String[0]), 1));
+                statusList = DefaultModeStatusList.fromChannel(this.getClient(), StringUtil.combineSplit(event.getParameters().toArray(new String[0]), 1), problem -> this.trackException(event, problem));
             } catch (IllegalArgumentException e) {
                 this.trackException(event, e.getMessage());
                 return;
+            }
+            if (statusList.getAll().isEmpty()) {
+                return; // Only unknown modes, already tracked, nothing to report.
             }
             this.fire(new ChannelModeEvent(this.getClient(), event.getSource(), event.getActor(), channel, statusList));
             statusList.getAll().stream()

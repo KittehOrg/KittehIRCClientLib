@@ -6,6 +6,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.kitteh.irc.client.library.Client;
 import org.kitteh.irc.client.library.defaults.element.DefaultServerMessage;
+import org.kitteh.irc.client.library.defaults.element.mode.DefaultChannelMode;
+import org.kitteh.irc.client.library.defaults.element.mode.DefaultUserMode;
 import org.kitteh.irc.client.library.defaults.feature.DefaultActorTracker;
 import org.kitteh.irc.client.library.defaults.feature.DefaultEventManager;
 import org.kitteh.irc.client.library.defaults.feature.DefaultISupportManager;
@@ -14,8 +16,10 @@ import org.kitteh.irc.client.library.defaults.listener.DefaultListeners;
 import org.kitteh.irc.client.library.element.Actor;
 import org.kitteh.irc.client.library.element.ISupportParameter;
 import org.kitteh.irc.client.library.element.User;
+import org.kitteh.irc.client.library.element.mode.ChannelMode;
 import org.kitteh.irc.client.library.element.mode.ChannelUserMode;
 import org.kitteh.irc.client.library.event.channel.ChannelInviteEvent;
+import org.kitteh.irc.client.library.event.channel.ChannelModeEvent;
 import org.kitteh.irc.client.library.event.channel.RequestedChannelJoinCompleteEvent;
 import org.kitteh.irc.client.library.event.channel.UnexpectedChannelLeaveViaKickEvent;
 import org.kitteh.irc.client.library.event.channel.UnexpectedChannelLeaveViaPartEvent;
@@ -25,6 +29,7 @@ import org.kitteh.irc.client.library.event.client.ClientReceiveErrorEvent;
 import org.kitteh.irc.client.library.event.client.ClientReceiveMotdEvent;
 import org.kitteh.irc.client.library.event.client.ClientReceiveNumericEvent;
 import org.kitteh.irc.client.library.event.client.ISupportParameterRemovedEvent;
+import org.kitteh.irc.client.library.event.user.UserModeEvent;
 import org.kitteh.irc.client.library.event.user.UserNickChangeEvent;
 import org.kitteh.irc.client.library.event.user.WallopsEvent;
 import org.kitteh.irc.client.library.exception.KittehServerMessageException;
@@ -470,5 +475,78 @@ public class DefaultEventListenerTest {
         this.fireLine(":Op!op@meow.test INVITE kitteh{} :#meow");
         Mockito.verify(this.client, Mockito.times(1)).sendRawLine("JOIN #meow");
         Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.any(ChannelInviteEvent.class));
+    }
+
+    /**
+     * Tests a channel MODE with an unknown mode that took a parameter: the known mode still gets the right one.
+     */
+    @Test
+    public void testChannelModeUnknownMode() {
+        this.joinSelfDifferentCase();
+        Mockito.when(this.serverInfo.getChannelModes()).thenReturn(List.of(new DefaultChannelMode(this.client, 'b', ChannelMode.Type.A_MASK)));
+        this.fireLine(":Op!op@meow.test MODE #meow +Xb foo *!*@bad");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ChannelModeEvent.class,
+                event -> event.getStatusList().getAsString().equals("+b *!*@bad"))));
+        Mockito.verify(this.exceptionListener, Mockito.times(1)).queue(Mockito.argThat(this.exception(KittehServerMessageException.class, "Skipped unknown mode +X with parameter foo")));
+    }
+
+    /**
+     * Tests a channel MODE made only of unknown modes: reported, no event.
+     */
+    @Test
+    public void testChannelModeOnlyUnknownModes() {
+        this.joinSelfDifferentCase();
+        this.fireLine(":Op!op@meow.test MODE #meow +X foo");
+        Mockito.verify(this.eventManager, Mockito.never()).callEvent(Mockito.any(ChannelModeEvent.class));
+        Mockito.verify(this.exceptionListener, Mockito.times(1)).queue(Mockito.argThat(this.exception(KittehServerMessageException.class, "Skipped unknown mode +X")));
+    }
+
+    /**
+     * Tests a channel MODE missing a parameter: reported, no event.
+     */
+    @Test
+    public void testChannelModeMissingParameter() {
+        this.joinSelfDifferentCase();
+        Mockito.when(this.serverInfo.getChannelModes()).thenReturn(List.of(new DefaultChannelMode(this.client, 'k', ChannelMode.Type.B_PARAMETER_ALWAYS)));
+        this.fireLine(":Op!op@meow.test MODE #meow +k");
+        Mockito.verify(this.eventManager, Mockito.never()).callEvent(Mockito.any(ChannelModeEvent.class));
+        Mockito.verify(this.exceptionListener, Mockito.times(1)).queue(Mockito.argThat(this.exception(KittehServerMessageException.class, "Missing parameter for mode +k")));
+    }
+
+    /**
+     * Tests a channel MODE with an empty mode string: reported, no event.
+     */
+    @Test
+    public void testChannelModeEmpty() {
+        this.joinSelfDifferentCase();
+        this.fireLine(":Op!op@meow.test MODE #meow :");
+        Mockito.verify(this.eventManager, Mockito.never()).callEvent(Mockito.any(ChannelModeEvent.class));
+        Mockito.verify(this.exceptionListener, Mockito.times(1)).queue(Mockito.argThat(this.exception(KittehServerMessageException.class, "Mode change does not start with + or -")));
+    }
+
+    /**
+     * Tests a user MODE with a mode missing from 004: parsed as type D, not dropped.
+     */
+    @Test
+    public void testUserModeUnknownMode() {
+        this.setUpSelf(false);
+        Mockito.when(this.serverInfo.getUserModes()).thenReturn(List.of(new DefaultUserMode(this.client, 'i')));
+        this.fireLine(":Kitteh MODE Kitteh :+iZ");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(UserModeEvent.class,
+                event -> event.getStatusList().getAsString().equals("+iZ"))));
+        Mockito.verify(this.client, Mockito.times(1)).updateUserModes(Mockito.argThat(list -> list.getAsString().equals("+iZ")));
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
+     * Tests RPL_UMODEIS with a mode missing from 004.
+     */
+    @Test
+    public void testUserModeIsUnknownMode() {
+        this.setUpSelf(false);
+        Mockito.when(this.serverInfo.getUserModes()).thenReturn(List.of(new DefaultUserMode(this.client, 'i')));
+        this.fireLine(":irc.network 221 Kitteh +iZ");
+        Mockito.verify(this.client, Mockito.times(1)).setUserModes(Mockito.argThat(list -> list.getAsString().equals("+iZ")));
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
     }
 }
