@@ -61,7 +61,8 @@ public interface ServerInfo {
 
         /**
          * Gets the channel user mode for a targeted channel name, such as
-         * +#channel targeting voiced users.
+         * +#channel targeting voiced users. The prefix must be listed in
+         * STATUSMSG if the server advertises it, and in PREFIX either way.
          *
          * @param name channel name with mode tag
          * @return user mode if a match is found

@@ -8,6 +8,8 @@ import org.kitteh.irc.client.library.defaults.element.isupport.DefaultISupportCa
 import org.kitteh.irc.client.library.defaults.element.isupport.DefaultISupportChanModes;
 import org.kitteh.irc.client.library.defaults.element.isupport.DefaultISupportChanTypes;
 import org.kitteh.irc.client.library.defaults.element.isupport.DefaultISupportChannelLen;
+import org.kitteh.irc.client.library.defaults.element.isupport.DefaultISupportPrefix;
+import org.kitteh.irc.client.library.defaults.element.isupport.DefaultISupportStatusMsg;
 import org.kitteh.irc.client.library.defaults.element.isupport.DefaultISupportUTF8Mapping;
 import org.kitteh.irc.client.library.defaults.element.mode.DefaultChannelMode;
 import org.kitteh.irc.client.library.element.ISupportParameter;
@@ -110,5 +112,32 @@ public class ServerInfoTest {
         Assertions.assertEquals(CaseMapping.ASCII, serverInfo.getCaseMapping());
         serverInfo.removeISupportParameter(ISupportParameter.CaseMapping.NAME);
         Assertions.assertEquals(CaseMapping.RFC1459, serverInfo.getCaseMapping());
+    }
+
+    /**
+     * Tests status-message targets follow STATUSMSG when advertised, and PREFIX otherwise.
+     */
+    @Test
+    public void testTargetedChannelInfoStatusMsg() {
+        final Client client = Mockito.mock(Client.class);
+        final DefaultServerInfo serverInfo = new DefaultServerInfo(client);
+        serverInfo.addISupportParameter(new DefaultISupportPrefix(client, ISupportParameter.Prefix.NAME, "(ov)@+"));
+
+        // No STATUSMSG: every PREFIX character works
+        Assertions.assertEquals('o', serverInfo.getTargetedChannelInfo("@#chan").orElseThrow().getChar());
+        Assertions.assertEquals('v', serverInfo.getTargetedChannelInfo("+#chan").orElseThrow().getChar());
+        Assertions.assertTrue(serverInfo.getTargetedChannelInfo("#chan").isEmpty());
+
+        // STATUSMSG restricts to @
+        serverInfo.addISupportParameter(new DefaultISupportStatusMsg(client, ISupportParameter.StatusMsg.NAME, "@"));
+        Assertions.assertEquals('o', serverInfo.getTargetedChannelInfo("@#chan").orElseThrow().getChar());
+        Assertions.assertTrue(serverInfo.getTargetedChannelInfo("+#chan").isEmpty());
+
+        // STATUSMSG character missing from PREFIX gives nothing
+        serverInfo.addISupportParameter(new DefaultISupportStatusMsg(client, ISupportParameter.StatusMsg.NAME, "@%"));
+        Assertions.assertTrue(serverInfo.getTargetedChannelInfo("%#chan").isEmpty());
+
+        serverInfo.removeISupportParameter(ISupportParameter.StatusMsg.NAME);
+        Assertions.assertEquals('v', serverInfo.getTargetedChannelInfo("+#chan").orElseThrow().getChar());
     }
 }

@@ -203,6 +203,11 @@ public class DefaultServerInfo implements ServerInfo.WithManagement {
         final char first = name.charAt(0);
         final String shorter = name.substring(1);
         if (!this.getChannelPrefixes().contains(first) && this.isValidChannelFromServer(shorter)) {
+            // STATUSMSG lists the usable prefixes but fall back to PREFIX without it
+            Optional<ISupportParameter.StatusMsg> statusMsg = this.getISupportParameter(ISupportParameter.StatusMsg.NAME, ISupportParameter.StatusMsg.class);
+            if (statusMsg.isPresent() && !statusMsg.get().getPrefixes().contains(first)) {
+                return Optional.empty();
+            }
             for (ChannelUserMode mode : this.getChannelUserModes()) {
                 if (mode.getNickPrefix() == first) {
                     return Optional.of(mode);
