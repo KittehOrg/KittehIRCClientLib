@@ -25,26 +25,55 @@ package org.kitteh.irc.client.library.defaults.listener;
 
 import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.kitteh.irc.client.library.Client;
 import org.kitteh.irc.client.library.element.Channel;
 import org.kitteh.irc.client.library.element.ServerMessage;
 import org.kitteh.irc.client.library.element.User;
 import org.kitteh.irc.client.library.element.mode.ChannelUserMode;
+import org.kitteh.irc.client.library.event.channel.ChannelKickEvent;
+import org.kitteh.irc.client.library.event.channel.ChannelPartEvent;
 import org.kitteh.irc.client.library.event.channel.ChannelUsersUpdatedEvent;
 import org.kitteh.irc.client.library.event.client.ClientReceiveNumericEvent;
+import org.kitteh.irc.client.library.feature.CapabilityManager;
 import org.kitteh.irc.client.library.feature.filter.NumericFilter;
+import org.kitteh.irc.client.library.util.CIKeyMap;
+import org.kitteh.irc.client.library.util.CISet;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
 /**
  * Default WHO listener, producing events using default classes.
+ * <p>
+ * When the server supports WHOX, KICL's own channel WHO queries request the
+ * fields {@value #WHOX_FIELDS} with the token {@value #WHOX_TOKEN}. Only
+ * RPL_WHOSPCRPL (354) replies carrying that token are processed, so WHOX
+ * queries sent by the user with other fields or tokens are left alone.
  */
 public class DefaultWhoListener extends AbstractDefaultListenerBase {
-    private final List<ServerMessage> whoMessages = new ArrayList<>();
+    /**
+     * Token KICL uses for its own WHOX queries. Avoid using this token for
+     * your own WHOX queries, or their replies will be parsed by this listener.
+     */
+    public static final String WHOX_TOKEN = "333";
+
+    /**
+     * Fields KICL requests in its own WHOX queries.
+     */
+    public static final String WHOX_FIELDS = "tcuhsnfar";
+
+    // Parameter counts, including the client's nick as the first parameter
+    private static final int WHO_PARAMS = 8; // nick channel user host server nick flags :hopcount realname
+    private static final int WHOX_PARAMS = 10; // nick token channel user host server nick flags account :realname
+
+    private final Map<String, List<ServerMessage>> whoMessages;
+    // Channels that got RPL_WHOREPLY (352) replies since the last RPL_ENDOFWHO, in case it ends a query for something else
+    private final Set<String> channelsSinceLastEnd;
 
     /**
      * Constructs the listener.
@@ -53,59 +82,164 @@ public class DefaultWhoListener extends AbstractDefaultListenerBase {
      */
     public DefaultWhoListener(Client.@NonNull WithManagement client) {
         super(client);
+        this.whoMessages = new CIKeyMap<>(client);
+        this.channelsSinceLastEnd = new CISet(client);
+    }
+
+    /**
+     * Gets the WHO command KICL sends to query a channel's users, using WHOX if the server supports it.
+     *
+     * @param client client
+     * @param channel channel to query
+     * @return the raw WHO line to send
+     */
+    public static @NonNull String getChannelWhoCommand(@NonNull Client client, @NonNull String channel) {
+        return "WHO " + channel + (client.getServerInfo().hasWhoXSupport() ? (" %" + WHOX_FIELDS + ',' + WHOX_TOKEN) : "");
     }
 
     @NumericFilter(352) // WHO
-    @NumericFilter(354) // WHOX
     @Handler(priority = Integer.MAX_VALUE - 1)
     public void who(ClientReceiveNumericEvent event) {
-        if (event.getParameters().size() < ((event.getNumeric() == 352) ? 8 : 9)) {
+        List<String> params = event.getParameters();
+        if (params.size() < WHO_PARAMS) {
             this.trackException(event, "WHO response too short");
             return;
         }
-        final Optional<Channel> channel = this.getTracker().getChannel(event.getParameters().get(1));
-        channel.ifPresent(ch -> {
-            final String ident = event.getParameters().get(2);
-            final String host = event.getParameters().get(3);
-            final String server = event.getParameters().get(4);
-            final String nick = event.getParameters().get(5);
-            final User user = (User) this.getTracker().getActor(nick + '!' + ident + '@' + host);
-            this.getTracker().trackUser(user);
-            this.getTracker().setUserServer(nick, server);
-            final String status = event.getParameters().get(6);
-            String realName;
-            switch (event.getNumeric()) {
-                case 352:
-                    realName = event.getParameters().get(7);
-                    break;
-                case 354:
-                default:
-                    String account = event.getParameters().get(7);
-                    this.getTracker().setUserAccount(nick, "0".equals(account) ? null : account);
-                    realName = event.getParameters().get(8);
-                    break;
+        // Trailing parameter is "<hopcount> <realname>"
+        String hopAndReal = params.get(7);
+        int space = hopAndReal.indexOf(' ');
+        String realName = (space < 0) ? "" : hopAndReal.substring(space + 1);
+        this.handleReply(event, params.get(1), params.get(2), params.get(3), params.get(4), params.get(5), params.get(6), null, false, realName);
+    }
+
+    @NumericFilter(354) // WHOX
+    @Handler(priority = Integer.MAX_VALUE - 1)
+    public void whox(ClientReceiveNumericEvent event) {
+        List<String> params = event.getParameters();
+        if ((params.size() < 2) || !WHOX_TOKEN.equals(params.get(1))) {
+            return; // Not a reply to our query
+        }
+        if (params.size() != WHOX_PARAMS) {
+            // KICL's own queries are for channels it's in, whose name comes right after the token. Otherwise,
+            // this is likely a reply to a user's query with the same token but other fields, or no token.
+            // Too many is reported as servers must not add fields that weren't requested, and there's no
+            // telling where they were added.
+            if ((params.size() > 2) && this.getTracker().isTrackedChannel(params.get(2))) {
+                this.trackException(event, (params.size() < WHOX_PARAMS) ? "WHOX response too short" : "WHOX response too long");
             }
-            this.getTracker().setUserRealName(nick, realName);
-            final Set<ChannelUserMode> modes = new HashSet<>();
-            for (char prefix : status.substring(1).toCharArray()) {
-                if (prefix == 'G') {
-                    this.getTracker().setUserAway(nick, true);
-                    continue;
-                }
-                if (prefix == '*') {
-                    this.getTracker().setUserOperString(nick, "*");
-                    continue;
-                }
-                for (ChannelUserMode mode : this.getClient().getServerInfo().getChannelUserModes()) {
-                    if (mode.getNickPrefix() == prefix) {
+            return;
+        }
+        String account = params.get(8);
+        this.handleReply(event, params.get(2), params.get(3), params.get(4), params.get(5), params.get(6), params.get(7), "0".equals(account) ? null : account, true, params.get(9));
+    }
+
+    private void handleReply(ClientReceiveNumericEvent event, String channelName, String ident, String host, String server, String nick, String flags, @Nullable String account, boolean hasAccount, String realName) {
+        // Checked without a snapshot: replies mark the channel stale, so a snapshot per reply would rebuild
+        // the whole channel each time. Also avoids the snapshot re-sending the WHO if it was sent late.
+        if (!this.getTracker().isTrackedChannel(channelName)) {
+            return; // Server might send other WHO information about non-channels.
+        }
+        this.getTracker().setChannelListInProgress(channelName);
+        if (!(this.getTracker().getActor(nick + '!' + ident + '@' + host) instanceof User user)) {
+            this.trackException(event, "WHO response has an invalid nick, user or host");
+            return;
+        }
+        this.getTracker().trackUser(user);
+        // An already-tracked user's details may have changed without us seeing it, e.g. no chghost
+        if (!user.getUserString().equals(ident)) {
+            this.getTracker().trackUserUserStringChange(nick, ident);
+        }
+        if (!user.getHost().equals(host)) {
+            this.getTracker().trackUserHostnameChange(nick, host);
+        }
+        this.getTracker().setUserServer(nick, server);
+        if (hasAccount) {
+            this.getTracker().setUserAccount(nick, account);
+        }
+        this.getTracker().setUserRealName(nick, realName);
+        final Set<ChannelUserMode> modes = new HashSet<>();
+        final List<ChannelUserMode> channelUserModes = this.getClient().getServerInfo().getChannelUserModes(); // Most powerful first
+        // Flags: H (here) or G (gone), then * (oper), prefixes and server-specific flags.
+        // The spec puts * right after H/G, but UnrealIRCd sends its own flags (r, s, B, ...) first.
+        if (!flags.isEmpty()) {
+            char presence = flags.charAt(0);
+            if ((presence == 'H') || (presence == 'G')) {
+                this.getTracker().setUserAway(nick, presence == 'G');
+            }
+            if (flags.indexOf('*', 1) < 0) {
+                this.getTracker().setUserOperString(nick, null);
+            } else if (user.getOperatorInformation().isEmpty()) { // Don't replace details from WHOIS
+                this.getTracker().setUserOperString(nick, "*");
+            }
+            for (char flag : flags.substring(1).toCharArray()) {
+                for (ChannelUserMode mode : channelUserModes) {
+                    if (mode.getNickPrefix() == flag) {
                         modes.add(mode);
                         break;
                     }
                 }
             }
-            this.getTracker().trackChannelUser(ch.getName(), user, modes);
-            this.whoMessages.add(event.getServerMessage());
-        }); // No else, server might send other WHO information about non-channels.
+        }
+        if (this.getClient().getCapabilityManager().getCapability(CapabilityManager.Defaults.MULTI_PREFIX).isEmpty()) {
+            // Without multi-prefix only the highest prefix is shown, so keep any known lower modes
+            int highest = channelUserModes.size();
+            for (ChannelUserMode mode : modes) {
+                highest = Math.min(highest, indexOf(channelUserModes, mode));
+            }
+            for (ChannelUserMode mode : this.getTracker().getChannelUserModes(channelName, nick)) {
+                if (indexOf(channelUserModes, mode) > highest) {
+                    modes.add(mode);
+                }
+            }
+        }
+        this.getTracker().trackChannelUser(channelName, user, modes);
+        this.whoMessages.computeIfAbsent(channelName, k -> new ArrayList<>()).add(event.getServerMessage());
+        if (!hasAccount) { // RPL_WHOREPLY, which could be a reply to any WHO query
+            this.channelsSinceLastEnd.add(channelName);
+        }
+    }
+
+    private static int indexOf(List<ChannelUserMode> modes, ChannelUserMode mode) {
+        for (int i = 0; i < modes.size(); i++) {
+            if (modes.get(i).getChar() == mode.getChar()) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static boolean isWhoReply(ServerMessage message) {
+        return (message instanceof ServerMessage.NumericCommandServerMessage numeric) && (numeric.getCommand() == 352);
+    }
+
+    // Cleared on RPL_WELCOME rather than ClientConnectionEndedEvent, which fires on the network
+    // thread while the input thread may still be processing the old connection's replies. Lines
+    // from both connections go through the same input queue, so this runs after the last of them.
+    @NumericFilter(1)
+    @Handler(priority = Integer.MAX_VALUE - 1)
+    public void welcome(ClientReceiveNumericEvent event) {
+        this.whoMessages.clear();
+        this.channelsSinceLastEnd.clear();
+    }
+
+    @Handler(priority = Integer.MAX_VALUE - 1)
+    public void part(ChannelPartEvent event) {
+        if (this.isSelf(event.getUser().getNick())) {
+            this.forgetChannel(event.getChannel().getName());
+        }
+    }
+
+    @Handler(priority = Integer.MAX_VALUE - 1)
+    public void kick(ChannelKickEvent event) {
+        if (this.isSelf(event.getTarget().getNick())) {
+            this.forgetChannel(event.getChannel().getName());
+        }
+    }
+
+    // Replies collected for a channel we've left describe its old membership, so don't include them in the ChannelUsersUpdatedEvent after rejoining it.
+    private void forgetChannel(String channel) {
+        this.whoMessages.remove(channel);
+        this.channelsSinceLastEnd.remove(channel);
     }
 
     @NumericFilter(315) // WHO completed
@@ -115,12 +249,39 @@ public class DefaultWhoListener extends AbstractDefaultListenerBase {
             this.trackException(event, "WHO response too short");
             return;
         }
-        Optional<Channel> whoChannel = this.getTracker().getChannel(event.getParameters().get(1));
-        whoChannel.ifPresent(channel -> {
-            this.getTracker().setChannelListReceived(channel.getName());
-            this.whoMessages.add(event.getServerMessage());
-            this.fire(new ChannelUsersUpdatedEvent(this.getClient(), this.whoMessages, channel));
-            this.whoMessages.clear();
-        }); // No else, server might send other WHO information about non-channels.
+        String mask = event.getParameters().get(1);
+        Optional<Channel> whoChannel = this.getTracker().getTrackedChannel(mask);
+        if (whoChannel.isEmpty()) {
+            this.whoMessages.remove(mask); // Ends the query for a channel we're no longer in
+            // End of a query about something other than a tracked channel, such as WHO <nick>. Its
+            // RPL_WHOREPLY replies were filed under the channels they named, so drop them rather than
+            // leave them to be included in a later ChannelUsersUpdatedEvent. RPL_WHOSPCRPL replies
+            // with our token only come from our own channel queries, so they're kept.
+            for (String name : this.channelsSinceLastEnd) {
+                List<ServerMessage> messages = this.whoMessages.get(name);
+                if (messages != null) {
+                    messages.removeIf(DefaultWhoListener::isWhoReply);
+                    if (messages.isEmpty()) {
+                        this.whoMessages.remove(name);
+                    }
+                }
+            }
+            this.channelsSinceLastEnd.clear();
+            return;
+        }
+        Channel channel = whoChannel.get();
+        this.channelsSinceLastEnd.remove(channel.getName());
+        List<ServerMessage> messages = this.whoMessages.remove(channel.getName());
+        if (messages == null) {
+            if (this.getClient().getServerInfo().hasWhoXSupport()) {
+                // With WHOX, our own query always gets token replies (we're in the channel),
+                // so this ends someone else's query that we didn't parse.
+                return;
+            }
+            messages = new ArrayList<>();
+        }
+        this.getTracker().setChannelListReceived(channel.getName());
+        messages.add(event.getServerMessage());
+        this.fire(new ChannelUsersUpdatedEvent(this.getClient(), messages, channel));
     }
 }

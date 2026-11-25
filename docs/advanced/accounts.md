@@ -15,3 +15,5 @@ There are a few requirements for this feature to play nice:
 3. The server must support WHOX.
     * This allows KICL to get accounts of all users in a channel upon join.
     * Query this with `ServerInfo#hasWhoXSupport()`.
+    * KICL sends its WHOX queries with the token `333` (`DefaultWhoListener.WHOX_TOKEN`) and only processes replies carrying it.
+      If you send your own WHOX queries, use a different token (or none) so KICL leaves the replies to you.

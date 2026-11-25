@@ -33,6 +33,7 @@ import org.kitteh.irc.client.library.defaults.element.DefaultChannelTopic;
 import org.kitteh.irc.client.library.defaults.element.DefaultServer;
 import org.kitteh.irc.client.library.defaults.element.DefaultUser;
 import org.kitteh.irc.client.library.defaults.element.mode.DefaultModeStatusList;
+import org.kitteh.irc.client.library.defaults.listener.DefaultWhoListener;
 import org.kitteh.irc.client.library.element.Actor;
 import org.kitteh.irc.client.library.element.Channel;
 import org.kitteh.irc.client.library.element.ISupportParameter;
@@ -111,6 +112,10 @@ public class DefaultActorTracker implements ActorTracker {
             this.snapshot = null;
         }
 
+        boolean hasSnapshot() {
+            return this.snapshot != null;
+        }
+
         synchronized @NonNull T snapshot(@NonNull Supplier<T> supplier) {
             if (this.snapshot != null) {
                 return this.snapshot;
@@ -127,6 +132,7 @@ public class DefaultActorTracker implements ActorTracker {
         private final DefaultChannel.DefaultChannelCommands commands;
         private volatile boolean fullListReceived;
         private long lastWho = System.currentTimeMillis();
+        private int whoRetries;
         private String topic;
         private @Nullable Actor topicSetter;
         private @Nullable Instant topicTime;
@@ -136,12 +142,17 @@ public class DefaultActorTracker implements ActorTracker {
             super(channel);
             this.modes = new CIKeyMap<>(DefaultActorTracker.this.client);
             this.commands = new DefaultChannel.DefaultChannelCommands(DefaultActorTracker.this.client, channel);
-            DefaultActorTracker.this.trackedChannels.put(channel, this);
         }
 
         void setListReceived() {
             this.fullListReceived = true;
             this.markStale();
+        }
+
+        void setListInProgress() {
+            synchronized (this.modes) {
+                this.lastWho = System.currentTimeMillis();
+            }
         }
 
         private void setTracked(boolean tracked) {
@@ -167,11 +178,14 @@ public class DefaultActorTracker implements ActorTracker {
         @NonNull DefaultChannel snapshot() {
             if (DefaultActorTracker.this.queryChannelInformation) {
                 synchronized (this.modes) {
-                    if (this.tracked && !this.fullListReceived) {
+                    if (this.tracked && !this.fullListReceived && (this.whoRetries < MAX_WHO_RETRIES)) {
                         long now = System.currentTimeMillis();
-                        if ((now - this.lastWho) > 5000) {
+                        // Back off, giving up if the server never completes the list,
+                        // e.g. it ignores the WHOX token or answers with RPL_TRYAGAIN and no RPL_ENDOFWHO.
+                        if ((now - this.lastWho) > (WHO_RETRY_DELAY << this.whoRetries)) {
                             this.lastWho = now;
-                            DefaultActorTracker.this.client.sendRawLineAvoidingDuplication("WHO " + this.getName() + (DefaultActorTracker.this.client.getServerInfo().hasWhoXSupport() ? " %cuhsnfar" : ""));
+                            this.whoRetries++;
+                            DefaultActorTracker.this.client.sendRawLineAvoidingDuplication(DefaultWhoListener.getChannelWhoCommand(DefaultActorTracker.this.client, this.getName()));
                         }
                     }
                 }
@@ -352,11 +366,9 @@ public class DefaultActorTracker implements ActorTracker {
             this.markStale();
         }
 
-        void setAway(String awayMessage) {
+        void setAway(@Nullable String awayMessage) {
             this.awayMessage = awayMessage;
-            if (awayMessage != null) {
-                this.isAway = true;
-            }
+            this.isAway = awayMessage != null;
             this.markStale();
         }
 
@@ -368,8 +380,9 @@ public class DefaultActorTracker implements ActorTracker {
             this.markStale();
         }
 
-        void setOperString(@NonNull String operString) {
+        void setOperString(@Nullable String operString) {
             this.operString = operString;
+            this.markStale();
         }
 
         void setRealName(@NonNull String realName) {
@@ -395,6 +408,17 @@ public class DefaultActorTracker implements ActorTracker {
         private void updateName() {
             this.setName(this.nick + '!' + this.user + '@' + this.host);
             this.markStale();
+        }
+
+        @Override
+        void markStale() {
+            super.markStale();
+            // Channel snapshots hold snapshots of their users
+            for (IrcChannel channel : DefaultActorTracker.this.trackedChannels.values()) {
+                if (channel.hasSnapshot() && channel.modes.containsKey(this.nick)) {
+                    channel.markStale();
+                }
+            }
         }
 
         @Override
@@ -430,6 +454,8 @@ public class DefaultActorTracker implements ActorTracker {
     // Let's just do it assuming no IRCD can handle following the rules.
     // New pattern: ([^!@]+)!([^!@]+)@([^!@]+)
     private static final Pattern NICK_PATTERN = Pattern.compile("([^!@]+)!([^!@]+)@([^!@]+)");
+    private static final int MAX_WHO_RETRIES = 4;
+    private static final long WHO_RETRY_DELAY = 10000;
     private static final Pattern SERVER_PATTERN = Pattern.compile("(?!-)(?:[a-zA-Z\\d\\-]{0,62}[a-zA-Z\\d]\\.){1,126}(?!\\d+)[a-zA-Z\\d]{1,63}");
 
     private final Client.WithManagement client;
@@ -510,6 +536,18 @@ public class DefaultActorTracker implements ActorTracker {
     }
 
     @Override
+    public boolean isTrackedChannel(@NonNull String channel) {
+        return this.trackedChannels.containsKey(channel);
+    }
+
+    @Override
+    public @NonNull Set<ChannelUserMode> getChannelUserModes(@NonNull String channel, @NonNull String nick) {
+        IrcChannel ch = this.trackedChannels.get(channel);
+        Set<ChannelUserMode> modes = (ch == null) ? null : ch.modes.get(nick);
+        return (modes == null) ? Set.of() : Set.copyOf(modes);
+    }
+
+    @Override
     public @NonNull Set<Channel> getTrackedChannels() {
         return this.trackedChannels.values().stream().map(IrcChannel::snapshot).collect(Collectors.toSet());
     }
@@ -526,10 +564,18 @@ public class DefaultActorTracker implements ActorTracker {
             IrcChannel channel = this.trackedChannels.get(((Channel) staleable).getName());
             return (channel == null) || channel.isStale(staleable);
         } else if (staleable instanceof User) {
-            IrcUser user = this.trackedUsers.get(((User) staleable).getName());
+            IrcUser user = this.trackedUsers.get(((User) staleable).getNick());
             return (user == null) || user.isStale(staleable);
         }
         return true;
+    }
+
+    @Override
+    public void setChannelListInProgress(@NonNull String channel) {
+        IrcChannel ch = this.trackedChannels.get(channel);
+        if (ch != null) {
+            ch.setListInProgress();
+        }
     }
 
     @Override
@@ -594,7 +640,7 @@ public class DefaultActorTracker implements ActorTracker {
     }
 
     @Override
-    public void setUserOperString(@NonNull String nick, @NonNull String operString) {
+    public void setUserOperString(@NonNull String nick, @Nullable String operString) {
         IrcUser u = this.trackedUsers.get(nick);
         if (u != null) {
             u.setOperString(operString);
@@ -624,7 +670,8 @@ public class DefaultActorTracker implements ActorTracker {
 
     @Override
     public void trackChannel(@NonNull String channel) {
-        if (!this.trackedChannels.containsKey(channel)) {
+        IrcChannel existing = this.trackedChannels.get(channel);
+        if ((existing == null) || !existing.tracked) {
             IrcChannel ch = new IrcChannel(channel);
             this.trackedChannels.put(channel, ch);
             ch.setTracked(true);
@@ -721,6 +768,8 @@ public class DefaultActorTracker implements ActorTracker {
         IrcChannel ch = this.trackedChannels.remove(channel);
         if (ch != null) {
             ch.setTracked(false);
+            // Users only seen in this channel can no longer be kept up to date
+            new ArrayList<>(ch.modes.keySet()).forEach(this::checkUserForTracking);
         }
     }
 
@@ -734,8 +783,14 @@ public class DefaultActorTracker implements ActorTracker {
 
     @Override
     public void reset() {
-        this.trackedChannels.forEach((name, channel) -> channel.markStale());
-        this.trackedUsers.forEach((name, user) -> user.markStale());
+        // A new connection starts in no channels, knowing no users
+        this.trackedChannels.values().forEach(channel -> {
+            channel.tracked = false;
+            channel.markStale();
+        });
+        this.trackedChannels.clear();
+        this.trackedUsers.values().forEach(IrcUser::markStale);
+        this.trackedUsers.clear();
     }
 
     /**

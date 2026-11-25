@@ -73,6 +73,7 @@ import org.kitteh.irc.client.library.feature.sts.StsHandler;
 import org.kitteh.irc.client.library.feature.sts.StsMachine;
 import org.kitteh.irc.client.library.feature.sts.StsStorageManager;
 import org.kitteh.irc.client.library.util.BatchReferenceTag;
+import org.kitteh.irc.client.library.util.CIKeyMap;
 import org.kitteh.irc.client.library.util.CISet;
 import org.kitteh.irc.client.library.util.CtcpUtil;
 import org.kitteh.irc.client.library.util.Cutter;
@@ -203,6 +204,7 @@ public class DefaultClient implements Client.WithManagement {
     private String requestedNick;
 
     private final Set<String> channelsIntended = new CISet(this);
+    private final Map<String, String> channelKeys = new CIKeyMap<>(this);
 
     private NetworkHandler networkHandler;
     private volatile ClientConnection connection;
@@ -344,7 +346,8 @@ public class DefaultClient implements Client.WithManagement {
         }
         for (String channelName : channels) {
             this.channelsIntended.add(channelName);
-            this.sendRawLine("JOIN " + channelName);
+            this.channelKeys.remove(channelName);
+            this.sendRawLine(this.getJoinLine(channelName));
         }
     }
 
@@ -354,7 +357,8 @@ public class DefaultClient implements Client.WithManagement {
         Sanity.nullCheck(key, "Key");
         Sanity.truthiness(this.serverInfo.isValidChannel(channel), "Invalid channel name " + channel);
         this.channelsIntended.add(channel);
-        this.sendRawLine("JOIN " + channel + ' ' + key);
+        this.channelKeys.put(channel, key);
+        this.sendRawLine(this.getJoinLine(channel));
     }
 
     @SuppressWarnings({"unchecked", "varargs"})
@@ -368,9 +372,20 @@ public class DefaultClient implements Client.WithManagement {
             Sanity.truthiness(this.serverInfo.isValidChannel(channelName), "Channel/key pairs cannot contain invalid channel name " + channelName);
         }
         for (Pair<String, String> channelAndKey : channelsAndKeys) {
-            this.channelsIntended.add(channelAndKey.getLeft());
-            this.sendRawLine("JOIN " + channelAndKey.getLeft() + (channelAndKey.getRight() == null ? "" : (' ' + channelAndKey.getRight())));
+            String channelName = channelAndKey.getLeft();
+            this.channelsIntended.add(channelName);
+            if (channelAndKey.getRight() == null) {
+                this.channelKeys.remove(channelName);
+            } else {
+                this.channelKeys.put(channelName, channelAndKey.getRight());
+            }
+            this.sendRawLine(this.getJoinLine(channelName));
         }
+    }
+
+    private @NonNull String getJoinLine(@NonNull String channel) {
+        String key = this.channelKeys.get(channel);
+        return "JOIN " + channel + ((key == null) ? "" : (' ' + key));
     }
 
     @Override
@@ -503,6 +518,7 @@ public class DefaultClient implements Client.WithManagement {
             Sanity.safeMessageCheck(reason, "Part reason");
         }
         this.channelsIntended.remove(channelName);
+        this.channelKeys.remove(channelName);
         this.sendRawLine("PART " + channelName + (reason != null ? (" :" + reason) : ""));
     }
 
@@ -841,6 +857,7 @@ public class DefaultClient implements Client.WithManagement {
     public void removeIntendedChannel(@NonNull String channel) {
         Sanity.nullCheck(channel, "Channel");
         this.channelsIntended.remove(channel);
+        this.channelKeys.remove(channel);
     }
 
     @Override
@@ -978,6 +995,11 @@ public class DefaultClient implements Client.WithManagement {
         this.actorTracker.reset();
         this.capabilityManager.reset();
         this.serverInfo = this.serverInfoSupplier.apply(this);
+        // (Re)join intended channels once registered. On the first connection these are usually
+        // already queued by addChannel, so this only adds ones that aren't.
+        for (String channel : this.channelsIntended) {
+            this.sendRawLineAvoidingDuplication(this.getJoinLine(channel));
+        }
     }
 
     @SuppressWarnings("UnnecessaryLabelOnBreakStatement")

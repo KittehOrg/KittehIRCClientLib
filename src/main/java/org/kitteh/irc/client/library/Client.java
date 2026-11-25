@@ -933,7 +933,8 @@ public interface Client extends ClientLinked {
     /**
      * Adds channels to this client.
      * <p>
-     * Joins the channels if already connected.
+     * Joins the channels if already connected, and joins them again after
+     * reconnecting.
      *
      * @param channels channel(s) to add
      * @throws IllegalArgumentException if null or invalid
@@ -945,7 +946,8 @@ public interface Client extends ClientLinked {
     /**
      * Adds a key-protected channel to this client.
      * <p>
-     * Joins the channels if already connected.
+     * Joins the channel if already connected, and joins it again with the
+     * same key after reconnecting.
      *
      * @param channel channel to add
      * @param key channel key
@@ -956,7 +958,8 @@ public interface Client extends ClientLinked {
     /**
      * Adds key-protected channels to this client.
      * <p>
-     * Joins the channels if already connected.
+     * Joins the channels if already connected, and joins them again with the
+     * same keys after reconnecting.
      *
      * @param channelsAndKeys pairs of channel, key
      * @throws IllegalArgumentException if null or invalid

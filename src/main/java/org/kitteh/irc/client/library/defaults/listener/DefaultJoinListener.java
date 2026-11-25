@@ -69,9 +69,8 @@ public class DefaultJoinListener extends AbstractDefaultListenerBase {
         Channel channel = this.getTracker().getTrackedChannel(channelName).get();
         this.getTracker().trackChannelUser(channelName, user, new HashSet<>());
         if (event.getParameters().size() > 2) {
-            if (!"*".equals(event.getParameters().get(1))) {
-                this.getTracker().setUserAccount(user.getNick(), event.getParameters().get(1));
-            }
+            String account = event.getParameters().get(1);
+            this.getTracker().setUserAccount(user.getNick(), "*".equals(account) ? null : account); // * means not logged in
             this.getTracker().setUserRealName(user.getNick(), event.getParameters().get(2));
 
             // We've updated the user, so let's update the snapshot we have.
@@ -84,7 +83,7 @@ public class DefaultJoinListener extends AbstractDefaultListenerBase {
         if (this.isSelf(user.getNick())) {
             if (this.getClient().getActorTracker().shouldQueryChannelInformation()) {
                 this.getClient().sendRawLine("MODE " + channelName);
-                this.getClient().sendRawLine("WHO " + channelName + (this.getClient().getServerInfo().hasWhoXSupport() ? " %cuhsnfar" : ""));
+                this.getClient().sendRawLine(DefaultWhoListener.getChannelWhoCommand(this.getClient(), channelName));
             }
             if (this.getClient().getIntendedChannels().contains(channelName)) {
                 joinEvent = new RequestedChannelJoinCompleteEvent(this.getClient(), event.getSource(), channel, user);

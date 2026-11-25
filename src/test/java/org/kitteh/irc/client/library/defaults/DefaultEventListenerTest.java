@@ -8,6 +8,7 @@ import org.kitteh.irc.client.library.Client;
 import org.kitteh.irc.client.library.defaults.element.DefaultServerMessage;
 import org.kitteh.irc.client.library.defaults.element.isupport.DefaultISupportChannelLen;
 import org.kitteh.irc.client.library.defaults.element.mode.DefaultChannelMode;
+import org.kitteh.irc.client.library.defaults.element.mode.DefaultChannelUserMode;
 import org.kitteh.irc.client.library.defaults.element.mode.DefaultUserMode;
 import org.kitteh.irc.client.library.defaults.feature.DefaultActorTracker;
 import org.kitteh.irc.client.library.defaults.feature.DefaultEventManager;
@@ -15,6 +16,8 @@ import org.kitteh.irc.client.library.defaults.feature.DefaultISupportManager;
 import org.kitteh.irc.client.library.defaults.feature.DefaultServerInfo;
 import org.kitteh.irc.client.library.defaults.listener.DefaultListeners;
 import org.kitteh.irc.client.library.element.Actor;
+import org.kitteh.irc.client.library.element.CapabilityState;
+import org.kitteh.irc.client.library.element.Channel;
 import org.kitteh.irc.client.library.element.ISupportParameter;
 import org.kitteh.irc.client.library.element.User;
 import org.kitteh.irc.client.library.element.mode.ChannelMode;
@@ -23,6 +26,7 @@ import org.kitteh.irc.client.library.element.mode.ChannelUserMode;
 import org.kitteh.irc.client.library.event.channel.ChannelInviteEvent;
 import org.kitteh.irc.client.library.event.channel.ChannelModeEvent;
 import org.kitteh.irc.client.library.event.channel.ChannelTargetedMessageEvent;
+import org.kitteh.irc.client.library.event.channel.ChannelUsersUpdatedEvent;
 import org.kitteh.irc.client.library.event.channel.RequestedChannelJoinCompleteEvent;
 import org.kitteh.irc.client.library.event.channel.ChannelJoinFailureEvent;
 import org.kitteh.irc.client.library.event.channel.UnexpectedChannelLeaveViaKickEvent;
@@ -33,11 +37,13 @@ import org.kitteh.irc.client.library.event.client.ClientReceiveErrorEvent;
 import org.kitteh.irc.client.library.event.client.ClientReceiveMotdEvent;
 import org.kitteh.irc.client.library.event.client.ClientReceiveNumericEvent;
 import org.kitteh.irc.client.library.event.client.ISupportParameterRemovedEvent;
+import org.kitteh.irc.client.library.event.connection.ClientConnectionClosedEvent;
 import org.kitteh.irc.client.library.event.user.UserModeEvent;
 import org.kitteh.irc.client.library.event.user.UserNickChangeEvent;
 import org.kitteh.irc.client.library.event.user.WallopsEvent;
 import org.kitteh.irc.client.library.exception.KittehServerMessageException;
 import org.kitteh.irc.client.library.feature.ActorTracker;
+import org.kitteh.irc.client.library.feature.CapabilityManager;
 import org.kitteh.irc.client.library.feature.CaseMapping;
 import org.kitteh.irc.client.library.util.CISet;
 import org.kitteh.irc.client.library.util.Listener;
@@ -45,9 +51,12 @@ import org.kitteh.irc.client.library.util.StringUtil;
 import org.mockito.ArgumentMatcher;
 import org.mockito.Mockito;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 
 /**
@@ -59,6 +68,7 @@ public class DefaultEventListenerTest {
     private DefaultEventManager eventManager;
     private Listener<Exception> exceptionListener;
     private DefaultServerInfo serverInfo;
+    private CapabilityManager.WithManagement capabilityManager;
 
     /**
      * And then Kitteh said, let there be test!
@@ -78,6 +88,9 @@ public class DefaultEventListenerTest {
         Mockito.when(this.client.getExceptionListener()).thenReturn(this.exceptionListener);
         Mockito.when(this.serverInfo.getCaseMapping()).thenReturn(CaseMapping.ASCII);
         Mockito.when(this.client.getISupportManager()).thenReturn(new DefaultISupportManager(this.client));
+        this.capabilityManager = Mockito.mock(CapabilityManager.WithManagement.class);
+        Mockito.when(this.capabilityManager.getCapability(Mockito.anyString())).thenReturn(Optional.empty());
+        Mockito.when(this.client.getCapabilityManager()).thenReturn(this.capabilityManager);
     }
 
     // BEGIN TODO - not have this be stolen from IRCClient
@@ -663,5 +676,633 @@ public class DefaultEventListenerTest {
         this.fireLine(":irc.network 221 Kitteh +iZ");
         Mockito.verify(this.client, Mockito.times(1)).setUserModes(Mockito.argThat(list -> list.getAsString().equals("+iZ")));
         Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    private void joinSelfWho(boolean whox) {
+        Mockito.when(this.serverInfo.hasWhoXSupport()).thenReturn(whox);
+        Mockito.when(this.serverInfo.getChannelUserModes()).thenReturn(List.of(
+                new DefaultChannelUserMode(this.client, 'o', '@'),
+                new DefaultChannelUserMode(this.client, 'v', '+')));
+        this.joinSelfDifferentCase();
+    }
+
+    /**
+     * Tests own JOIN sending a WHOX query with KICL's token.
+     */
+    @Test
+    public void testWhoXQueryOnJoin() {
+        this.joinSelfWho(true);
+        Mockito.verify(this.client, Mockito.times(1)).sendRawLine("WHO #meow %tcuhsnfar,333");
+    }
+
+    /**
+     * Tests own JOIN sending a plain WHO without WHOX.
+     */
+    @Test
+    public void testWhoQueryOnJoin() {
+        this.joinSelfWho(false);
+        Mockito.verify(this.client, Mockito.times(1)).sendRawLine("WHO #meow");
+    }
+
+    /**
+     * Tests RPL_WHOREPLY: realname without hopcount, away, oper and prefix flags.
+     */
+    @Test
+    public void testWhoReply() {
+        this.joinSelfWho(false);
+        this.fireLine(":irc.network 352 Kitteh #meow ~cat cat.test irc.cat Cat G*@ :3 Cat Person");
+        this.fireLine(":irc.network 315 Kitteh #meow :End of WHO list");
+        User cat = this.actorTracker.getTrackedUser("Cat").orElseThrow();
+        Assertions.assertEquals("Cat Person", cat.getRealName().orElseThrow());
+        Assertions.assertEquals("cat.test", cat.getHost());
+        Assertions.assertEquals("irc.cat", cat.getServer().orElseThrow());
+        Assertions.assertTrue(cat.isAway());
+        Assertions.assertEquals("*", cat.getOperatorInformation().orElseThrow());
+        Channel channel = this.actorTracker.getTrackedChannel("#meow").orElseThrow();
+        Assertions.assertEquals('o', channel.getUserModes("Cat").orElseThrow().first().getChar());
+        Assertions.assertTrue(channel.hasCompleteUserData());
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ChannelUsersUpdatedEvent.class, e -> e.getSource().size() == 2)));
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
+     * Tests H in the flags clearing a previously known away status.
+     */
+    @Test
+    public void testWhoReplyHereClearsAway() {
+        this.joinSelfWho(false);
+        this.fireLine(":irc.network 352 Kitteh #meow ~cat cat.test irc.cat Cat G :0 Cat Person");
+        this.fireLine(":irc.network 352 Kitteh #meow ~cat cat.test irc.cat Cat H :0 Cat Person");
+        Assertions.assertFalse(this.actorTracker.getTrackedUser("Cat").orElseThrow().isAway());
+    }
+
+    /**
+     * Tests away-notify AWAY without a message clearing away status.
+     */
+    @Test
+    public void testAwayNotifyBack() {
+        this.joinSelfWho(false);
+        this.fireLine(":Cat!~cat@cat.test JOIN #meow");
+        this.fireLine(":Cat!~cat@cat.test AWAY :gone");
+        User cat = this.actorTracker.getTrackedUser("Cat").orElseThrow();
+        Assertions.assertTrue(cat.isAway());
+        Assertions.assertEquals("gone", cat.getAwayMessage().orElseThrow());
+        this.fireLine(":Cat!~cat@cat.test AWAY");
+        cat = this.actorTracker.getTrackedUser("Cat").orElseThrow();
+        Assertions.assertFalse(cat.isAway());
+        Assertions.assertTrue(cat.getAwayMessage().isEmpty());
+    }
+
+    /**
+     * Tests a change to a user's information making snapshots of their
+     * channels stale, so the channel's user is up to date.
+     */
+    @Test
+    public void testChannelUserUpdatedOnAccountChange() {
+        this.joinSelfWho(false);
+        this.fireLine(":Cat!~cat@cat.test JOIN #meow");
+        Channel before = this.actorTracker.getTrackedChannel("#meow").orElseThrow();
+        Assertions.assertTrue(before.getUser("Cat").orElseThrow().getAccount().isEmpty());
+        this.fireLine(":Cat!~cat@cat.test ACCOUNT catacct");
+        Assertions.assertTrue(this.actorTracker.isStale(before));
+        Channel after = this.actorTracker.getTrackedChannel("#meow").orElseThrow();
+        Assertions.assertEquals("catacct", after.getUser("Cat").orElseThrow().getAccount().orElseThrow());
+        Assertions.assertFalse(after.getUser("Cat").orElseThrow().isStale());
+    }
+
+    /**
+     * Tests a tracked user's snapshot only being stale after a change.
+     */
+    @Test
+    public void testUserIsStale() {
+        this.joinSelfWho(false);
+        this.fireLine(":Cat!~cat@cat.test JOIN #meow");
+        User cat = this.actorTracker.getTrackedUser("Cat").orElseThrow();
+        Assertions.assertFalse(this.actorTracker.isStale(cat));
+        this.fireLine(":Cat!~cat@cat.test AWAY :gone");
+        Assertions.assertTrue(this.actorTracker.isStale(cat));
+        cat = this.actorTracker.getTrackedUser("Cat").orElseThrow();
+        this.fireLine(":Cat!~cat@cat.test NICK Dog");
+        Assertions.assertTrue(this.actorTracker.isStale(cat));
+    }
+
+    /**
+     * Tests getting a channel we aren't in, or being invited to one, not
+     * making it tracked.
+     */
+    @Test
+    public void testUnjoinedChannelNotTracked() {
+        this.joinSelfWho(false);
+        Assertions.assertTrue(this.actorTracker.getChannel("#phantom").isPresent());
+        Assertions.assertTrue(this.actorTracker.getTrackedChannel("#phantom").isEmpty());
+        this.fireLine(":irc.network 352 Kitteh #phantom ~cat cat.test irc.cat Cat H :0 Cat Person");
+        this.fireLine(":irc.network 315 Kitteh #phantom :End of WHO list");
+        Assertions.assertTrue(this.actorTracker.getTrackedUser("Cat").isEmpty());
+        this.fireLine(":Cat!~cat@cat.test INVITE Kitteh #invited");
+        Assertions.assertTrue(this.actorTracker.getTrackedChannel("#invited").isEmpty());
+        this.fireLine(":Cat!~cat@cat.test PRIVMSG #elsewhere :hi");
+        Assertions.assertTrue(this.actorTracker.getTrackedChannel("#elsewhere").isEmpty());
+        Assertions.assertEquals(1, this.actorTracker.getTrackedChannels().size());
+        Mockito.verify(this.eventManager, Mockito.never()).callEvent(Mockito.any(ChannelUsersUpdatedEvent.class));
+    }
+
+    /**
+     * Tests users only in a channel we PART being untracked, and users in
+     * another channel staying tracked.
+     */
+    @Test
+    public void testUsersUntrackedOnSelfPart() {
+        this.joinSelfWho(false);
+        this.fireLine(":KITTEH!kitteh@meow.test JOIN #purr");
+        this.fireLine(":Cat!~cat@cat.test JOIN #meow");
+        this.fireLine(":Dog!~dog@dog.test JOIN #meow");
+        this.fireLine(":Dog!~dog@dog.test JOIN #purr");
+        this.fireLine(":Kitteh!kitteh@meow.test PART #meow");
+        Assertions.assertTrue(this.actorTracker.getTrackedUser("Cat").isEmpty());
+        Assertions.assertEquals(List.of("#purr"), List.copyOf(this.actorTracker.getTrackedUser("Dog").orElseThrow().getChannels()));
+        Assertions.assertTrue(this.actorTracker.getTrackedUser("Kitteh").isPresent());
+    }
+
+    /**
+     * Tests users only in a channel we're kicked from being untracked.
+     */
+    @Test
+    public void testUsersUntrackedOnSelfKick() {
+        this.joinSelfWho(false);
+        this.fireLine(":Cat!~cat@cat.test JOIN #meow");
+        this.fireLine(":Dog!~dog@dog.test JOIN #meow");
+        this.fireLine(":Dog!~dog@dog.test KICK #meow Kitteh :bye");
+        Assertions.assertTrue(this.actorTracker.getTrackedUser("Cat").isEmpty());
+        Assertions.assertTrue(this.actorTracker.getTrackedUser("Dog").isEmpty());
+        Assertions.assertTrue(this.actorTracker.getTrackedUser("Kitteh").isPresent());
+    }
+
+    /**
+     * Tests WHO and WHOX replies updating an already-tracked user's user and host.
+     */
+    @Test
+    public void testWhoReplyUpdatesUserHost() {
+        this.joinSelfWho(true);
+        this.fireLine(":Cat!old@old.test JOIN #meow");
+        this.fireLine(":irc.network 354 Kitteh 333 #meow new new.test irc.cat Cat H 0 :Cat");
+        User cat = this.actorTracker.getTrackedUser("Cat").orElseThrow();
+        Assertions.assertEquals("Cat!new@new.test", cat.getName());
+        Assertions.assertEquals("new", cat.getUserString());
+        Assertions.assertEquals("new.test", cat.getHost());
+        this.fireLine(":irc.network 352 Kitteh #meow newer newer.test irc.cat Cat H :0 Cat");
+        Assertions.assertEquals("Cat!newer@newer.test", this.actorTracker.getTrackedUser("Cat").orElseThrow().getName());
+    }
+
+    /**
+     * Tests extended-join with account * clearing an already-known account.
+     */
+    @Test
+    public void testExtendedJoinNoAccountClears() {
+        this.joinSelfWho(false);
+        this.fireLine(":KITTEH!kitteh@meow.test JOIN #purr");
+        this.fireLine(":Cat!~cat@cat.test JOIN #meow catacct :Cat Person");
+        this.fireLine(":Cat!~cat@cat.test JOIN #purr catacct :Cat Person");
+        Assertions.assertEquals("catacct", this.actorTracker.getTrackedUser("Cat").orElseThrow().getAccount().orElseThrow());
+        this.fireLine(":Cat!~cat@cat.test PART #purr");
+        this.fireLine(":Cat!~cat@cat.test JOIN #purr * :Cat Person");
+        Assertions.assertTrue(this.actorTracker.getTrackedUser("Cat").orElseThrow().getAccount().isEmpty());
+    }
+
+    /**
+     * Tests WHO replies without multi-prefix, which show only the highest
+     * prefix, keeping known lower modes and dropping higher ones.
+     */
+    @Test
+    public void testWhoReplyNoMultiPrefixKeepsLowerModes() {
+        this.joinSelfWho(false);
+        this.fireLine(":Cat!~cat@cat.test JOIN #meow");
+        this.fireLine(":Kitteh!kitteh@meow.test MODE #meow +ov Cat Cat");
+        this.fireLine(":irc.network 352 Kitteh #meow ~cat cat.test irc.cat Cat H@ :0 Cat Person");
+        Assertions.assertEquals("ov", this.userModes("Cat"));
+        this.fireLine(":Kitteh!kitteh@meow.test MODE #meow -o Cat");
+        Assertions.assertEquals("v", this.userModes("Cat"));
+        // Op again, but voice removed while we weren't looking
+        this.fireLine(":irc.network 352 Kitteh #meow ~cat cat.test irc.cat Cat H+ :0 Cat Person");
+        Assertions.assertEquals("v", this.userModes("Cat"));
+        this.fireLine(":irc.network 352 Kitteh #meow ~cat cat.test irc.cat Cat H :0 Cat Person");
+        Assertions.assertEquals("", this.userModes("Cat"));
+    }
+
+    /**
+     * Tests WHO replies with multi-prefix replacing the known modes.
+     */
+    @Test
+    public void testWhoReplyMultiPrefixReplacesModes() {
+        this.joinSelfWho(false);
+        Mockito.when(this.capabilityManager.getCapability(CapabilityManager.Defaults.MULTI_PREFIX)).thenReturn(Optional.of(Mockito.mock(CapabilityState.class)));
+        this.fireLine(":Cat!~cat@cat.test JOIN #meow");
+        this.fireLine(":Kitteh!kitteh@meow.test MODE #meow +ov Cat Cat");
+        this.fireLine(":irc.network 352 Kitteh #meow ~cat cat.test irc.cat Cat H@ :0 Cat Person");
+        Assertions.assertEquals("o", this.userModes("Cat"));
+    }
+
+    private String userModes(String nick) {
+        StringBuilder builder = new StringBuilder();
+        this.actorTracker.getTrackedChannel("#meow").orElseThrow().getUserModes(nick).orElseThrow().forEach(mode -> builder.append(mode.getChar()));
+        return builder.toString();
+    }
+
+    /**
+     * Tests a WHO reply with * not replacing more detailed oper information.
+     */
+    @Test
+    public void testWhoReplyKeepsOperString() {
+        this.joinSelfWho(false);
+        this.fireLine(":Cat!~cat@cat.test JOIN #meow");
+        this.actorTracker.setUserOperString("Cat", "is a Network Administrator");
+        this.fireLine(":irc.network 352 Kitteh #meow ~cat cat.test irc.cat Cat H* :0 Cat Person");
+        Assertions.assertEquals("is a Network Administrator", this.actorTracker.getTrackedUser("Cat").orElseThrow().getOperatorInformation().orElseThrow());
+    }
+
+    /**
+     * Tests RPL_WHOREPLY with a hopcount but no realname.
+     */
+    @Test
+    public void testWhoReplyEmptyRealName() {
+        this.joinSelfWho(false);
+        this.fireLine(":irc.network 352 Kitteh #meow ~cat cat.test irc.cat Cat H :0");
+        Assertions.assertEquals("", this.actorTracker.getTrackedUser("Cat").orElseThrow().getRealName().orElseThrow());
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
+     * Tests RPL_WHOSPCRPL with KICL's token.
+     */
+    @Test
+    public void testWhoXReply() {
+        this.joinSelfWho(true);
+        this.fireLine(":irc.network 354 Kitteh 333 #meow ~cat cat.test irc.cat Cat G+ catacct :Cat Person");
+        this.fireLine(":irc.network 354 Kitteh 333 #meow ~dog dog.test irc.cat Dog H 0 :Dog Person");
+        this.fireLine(":irc.network 315 Kitteh #meow :End of WHO list");
+        User cat = this.actorTracker.getTrackedUser("Cat").orElseThrow();
+        Assertions.assertEquals("Cat Person", cat.getRealName().orElseThrow());
+        Assertions.assertEquals("catacct", cat.getAccount().orElseThrow());
+        Assertions.assertTrue(cat.isAway());
+        User dog = this.actorTracker.getTrackedUser("Dog").orElseThrow();
+        Assertions.assertTrue(dog.getAccount().isEmpty());
+        Assertions.assertFalse(dog.isAway());
+        Channel channel = this.actorTracker.getTrackedChannel("#meow").orElseThrow();
+        Assertions.assertEquals('v', channel.getUserModes("Cat").orElseThrow().first().getChar());
+        Assertions.assertTrue(channel.getUserModes("Dog").orElseThrow().isEmpty());
+        Assertions.assertTrue(channel.hasCompleteUserData());
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ChannelUsersUpdatedEvent.class, e -> e.getSource().size() == 3)));
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
+     * Tests WHO replies not building a channel snapshot per reply, which made
+     * processing a channel's replies take time proportional to its size squared.
+     */
+    @Test
+    public void testWhoXReplyNoChannelSnapshot() {
+        this.actorTracker = Mockito.spy(new DefaultActorTracker(this.client));
+        this.joinSelfWho(true);
+        Mockito.clearInvocations(this.actorTracker);
+        for (int i = 0; i < 10; i++) {
+            this.fireLine(":irc.network 354 Kitteh 333 #meow ~u" + i + " h" + i + ".test irc.cat U" + i + " H 0 :U");
+        }
+        Mockito.verify(this.actorTracker, Mockito.never()).getTrackedChannel("#meow");
+        Mockito.verify(this.actorTracker, Mockito.never()).getTrackedChannels();
+        this.fireLine(":irc.network 315 Kitteh #meow :End of WHO list");
+        Assertions.assertEquals(11, this.actorTracker.getTrackedChannel("#meow").orElseThrow().getNicknames().size()); // Plus Kitteh
+    }
+
+    /**
+     * Moves a tracked channel's last WHO time back, as if its WHO was sent
+     * long after the channel was joined.
+     */
+    private void ageLastWho(String channelName) throws ReflectiveOperationException {
+        this.ageLastWho(channelName, 20000);
+    }
+
+    private void ageLastWho(String channelName, long millis) throws ReflectiveOperationException {
+        Field channels = DefaultActorTracker.class.getDeclaredField("trackedChannels");
+        channels.setAccessible(true);
+        Object channel = ((Map<?, ?>) channels.get(this.actorTracker)).get(channelName);
+        Field lastWho = channel.getClass().getDeclaredField("lastWho");
+        lastWho.setAccessible(true);
+        lastWho.setLong(channel, System.currentTimeMillis() - millis);
+    }
+
+    /**
+     * Tests the WHO retry giving up when the server never completes the list,
+     * here because it drops the WHOX token.
+     */
+    @Test
+    public void testWhoRetryGivesUp() throws ReflectiveOperationException {
+        this.joinSelfWho(true);
+        for (int i = 0; i < 5; i++) {
+            this.fireLine(":irc.network 354 Kitteh #meow ~kitteh meow.test irc.cat Kitteh H 0 :Kitteh");
+            this.fireLine(":irc.network 315 Kitteh #meow :End of WHO list");
+            this.ageLastWho("#meow", 120000);
+            this.actorTracker.getTrackedChannel("#meow");
+        }
+        Mockito.verify(this.client, Mockito.times(4)).sendRawLineAvoidingDuplication("WHO #meow %tcuhsnfar,333");
+        Assertions.assertFalse(this.actorTracker.getTrackedChannel("#meow").orElseThrow().hasCompleteUserData());
+    }
+
+    /**
+     * Tests the WHO retry delay doubling after each retry.
+     */
+    @Test
+    public void testWhoRetryBackoff() throws ReflectiveOperationException {
+        this.joinSelfWho(true);
+        this.ageLastWho("#meow", 11000);
+        this.actorTracker.getTrackedChannel("#meow");
+        this.ageLastWho("#meow", 11000);
+        this.actorTracker.getTrackedChannel("#meow");
+        Mockito.verify(this.client, Mockito.times(1)).sendRawLineAvoidingDuplication("WHO #meow %tcuhsnfar,333");
+        this.ageLastWho("#meow", 21000);
+        this.actorTracker.getTrackedChannel("#meow");
+        Mockito.verify(this.client, Mockito.times(2)).sendRawLineAvoidingDuplication("WHO #meow %tcuhsnfar,333");
+    }
+
+    /**
+     * Tests a channel snapshot re-sending the WHO when its user list is still
+     * incomplete long after the last WHO.
+     */
+    @Test
+    public void testWhoRetryAfterTimeout() throws ReflectiveOperationException {
+        this.joinSelfWho(true);
+        this.ageLastWho("#meow");
+        this.actorTracker.getTrackedChannel("#meow");
+        this.actorTracker.getTrackedChannel("#meow");
+        Mockito.verify(this.client, Mockito.times(1)).sendRawLineAvoidingDuplication("WHO #meow %tcuhsnfar,333");
+    }
+
+    /**
+     * Tests replies to a WHO sent long after the join not causing the WHO to be
+     * sent again, or a second ChannelUsersUpdatedEvent.
+     */
+    @Test
+    public void testWhoReplyAfterDelayNoRetry() throws ReflectiveOperationException {
+        this.joinSelfWho(true);
+        this.ageLastWho("#meow");
+        this.fireLine(":irc.network 354 Kitteh 333 #meow ~cat cat.test irc.cat Cat H 0 :Cat Person");
+        this.actorTracker.getTrackedChannel("#meow");
+        this.fireLine(":irc.network 354 Kitteh 333 #meow ~kitteh meow.test irc.cat Kitteh H 0 :Kitteh");
+        this.fireLine(":irc.network 315 Kitteh #meow :End of WHO list");
+        this.actorTracker.getTrackedChannel("#meow");
+        Mockito.verify(this.client, Mockito.never()).sendRawLineAvoidingDuplication(Mockito.anyString());
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.any(ChannelUsersUpdatedEvent.class));
+        Assertions.assertTrue(this.actorTracker.getTrackedChannel("#meow").orElseThrow().hasCompleteUserData());
+    }
+
+    /**
+     * Tests a plain WHO reply also delaying the re-query.
+     */
+    @Test
+    public void testWhoReplyAfterDelayNoRetryNoWhoX() throws ReflectiveOperationException {
+        this.joinSelfWho(false);
+        this.ageLastWho("#meow");
+        this.fireLine(":irc.network 352 Kitteh #meow ~cat cat.test irc.cat Cat H :0 Cat Person");
+        this.actorTracker.getTrackedChannel("#meow");
+        Mockito.verify(this.client, Mockito.never()).sendRawLineAvoidingDuplication(Mockito.anyString());
+    }
+
+    /**
+     * Tests RPL_WHOSPCRPL replies to a user's own WHOX queries being ignored, and
+     * their RPL_ENDOFWHO not completing the channel's user list.
+     */
+    @Test
+    public void testWhoXReplyOtherQuery() {
+        this.joinSelfWho(true);
+        // WHO #meow %cnf
+        this.fireLine(":irc.network 354 Kitteh #meow Cat H@");
+        // WHO #meow %cuihsnfar
+        this.fireLine(":irc.network 354 Kitteh #meow ~cat 192.0.2.1 cat.test irc.cat Cat H catacct :Cat Person");
+        // WHO #meow %tcuhsnfar,42
+        this.fireLine(":irc.network 354 Kitteh 42 #meow ~cat cat.test irc.cat Cat H catacct :Cat Person");
+        this.fireLine(":irc.network 315 Kitteh #meow :End of WHO list");
+        Assertions.assertTrue(this.actorTracker.getTrackedUser("Cat").isEmpty());
+        Assertions.assertTrue(this.actorTracker.getTrackedUser("irc.cat").isEmpty());
+        Assertions.assertFalse(this.actorTracker.getTrackedChannel("#meow").orElseThrow().hasCompleteUserData());
+        Mockito.verify(this.eventManager, Mockito.never()).callEvent(Mockito.any(ChannelUsersUpdatedEvent.class));
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
+     * Tests a too-short RPL_WHOSPCRPL with KICL's token being reported.
+     */
+    @Test
+    public void testWhoXReplyTooShort() {
+        this.joinSelfWho(true);
+        this.fireLine(":irc.network 354 Kitteh 333 #meow Cat H@");
+        Mockito.verify(this.exceptionListener, Mockito.times(1)).queue(Mockito.argThat(this.exception(KittehServerMessageException.class, "WHOX response too short")));
+    }
+
+    /**
+     * Tests short RPL_WHOSPCRPL replies that start with KICL's token but aren't
+     * about a tracked channel not being reported: replies to a user's query with
+     * the same token and other fields, or with no token and a first field of 333.
+     */
+    @Test
+    public void testWhoXReplyTooShortNotOurs() {
+        this.joinSelfWho(true);
+        // WHO Cat %tn,333
+        this.fireLine(":irc.network 354 Kitteh 333 Cat");
+        // WHO Cat %ur with username 333
+        this.fireLine(":irc.network 354 Kitteh 333 :Cat Person");
+        // WHO Cat %lnf with idle time 333
+        this.fireLine(":irc.network 354 Kitteh 333 Cat H");
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
+     * Tests an RPL_WHOSPCRPL with KICL's token and an unrequested extra field
+     * being reported rather than storing the wrong realname.
+     */
+    @Test
+    public void testWhoXReplyTooLong() {
+        this.joinSelfWho(true);
+        this.fireLine(":irc.network 354 Kitteh 333 #meow ~cat cat.test irc.cat Cat H catacct extra :Cat Person");
+        Mockito.verify(this.exceptionListener, Mockito.times(1)).queue(Mockito.argThat(this.exception(KittehServerMessageException.class, "WHOX response too long")));
+        Assertions.assertTrue(this.actorTracker.getTrackedUser("Cat").isEmpty());
+    }
+
+    /**
+     * Tests WHO replies for two channels interleaving.
+     */
+    @Test
+    public void testWhoXReplyInterleaved() {
+        this.joinSelfWho(true);
+        this.fireLine(":KITTEH!kitteh@meow.test JOIN #purr");
+        this.fireLine(":irc.network 354 Kitteh 333 #meow ~cat cat.test irc.cat Cat H 0 :Cat");
+        this.fireLine(":irc.network 354 Kitteh 333 #purr ~dog dog.test irc.cat Dog H 0 :Dog");
+        this.fireLine(":irc.network 354 Kitteh 333 #MEOW ~kitteh meow.test irc.cat Kitteh H 0 :Kitteh");
+        this.fireLine(":irc.network 315 Kitteh #meow :End of WHO list");
+        this.fireLine(":irc.network 315 Kitteh #purr :End of WHO list");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ChannelUsersUpdatedEvent.class, e -> e.getChannel().getName().equals("#meow") && (e.getSource().size() == 3))));
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ChannelUsersUpdatedEvent.class, e -> e.getChannel().getName().equals("#purr") && (e.getSource().size() == 2))));
+    }
+
+    /**
+     * Tests a WHO reply without * clearing a previously known oper status.
+     */
+    @Test
+    public void testWhoReplyClearsOper() {
+        this.joinSelfWho(false);
+        this.fireLine(":irc.network 352 Kitteh #meow ~cat cat.test irc.cat Cat H*@ :0 Cat Person");
+        Assertions.assertEquals("*", this.actorTracker.getTrackedUser("Cat").orElseThrow().getOperatorInformation().orElseThrow());
+        this.fireLine(":irc.network 352 Kitteh #meow ~cat cat.test irc.cat Cat H@ :0 Cat Person");
+        Assertions.assertTrue(this.actorTracker.getTrackedUser("Cat").orElseThrow().getOperatorInformation().isEmpty());
+        Assertions.assertEquals('o', this.actorTracker.getTrackedChannel("#meow").orElseThrow().getUserModes("Cat").orElseThrow().first().getChar());
+    }
+
+    /**
+     * Tests WHO replies about a channel the client isn't in not tracking users
+     * or firing ChannelUsersUpdatedEvent.
+     */
+    @Test
+    public void testWhoReplyUntrackedChannel() {
+        this.joinSelfWho(false);
+        this.fireLine(":irc.network 352 Kitteh #other ~cat cat.test irc.cat Cat H :0 Cat Person");
+        this.fireLine(":irc.network 315 Kitteh #other :End of WHO list");
+        Assertions.assertTrue(this.actorTracker.getTrackedUser("Cat").isEmpty());
+        Mockito.verify(this.eventManager, Mockito.never()).callEvent(Mockito.any(ChannelUsersUpdatedEvent.class));
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
+     * Tests replies to WHO for a nick, naming a tracked channel, not being
+     * included in that channel's next ChannelUsersUpdatedEvent.
+     */
+    @Test
+    public void testWhoReplyNickQueryNotKept() {
+        this.joinSelfWho(false);
+        // WHO Cat
+        this.fireLine(":irc.network 352 Kitteh #meow ~cat cat.test irc.cat Cat H :0 Cat Person");
+        this.fireLine(":irc.network 315 Kitteh Cat :End of WHO list");
+        // Still tracked from the reply itself
+        Assertions.assertEquals("Cat Person", this.actorTracker.getTrackedUser("Cat").orElseThrow().getRealName().orElseThrow());
+        Mockito.verify(this.eventManager, Mockito.never()).callEvent(Mockito.any(ChannelUsersUpdatedEvent.class));
+        // WHO #meow
+        this.fireLine(":irc.network 352 Kitteh #meow ~kitteh meow.test irc.cat Kitteh H :0 Kitteh");
+        this.fireLine(":irc.network 315 Kitteh #meow :End of WHO list");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ChannelUsersUpdatedEvent.class, e -> e.getSource().size() == 2)));
+    }
+
+    /**
+     * Tests replies to a plain WHO for a nick, naming a tracked channel, not
+     * being included in that channel's next ChannelUsersUpdatedEvent when the
+     * server supports WHOX.
+     */
+    @Test
+    public void testWhoXNickQueryNotKept() {
+        this.joinSelfWho(true);
+        // WHO Cat
+        this.fireLine(":irc.network 352 Kitteh #meow ~cat cat.test irc.cat Cat H :0 Cat Person");
+        this.fireLine(":irc.network 315 Kitteh Cat :End of WHO list");
+        Mockito.verify(this.eventManager, Mockito.never()).callEvent(Mockito.any(ChannelUsersUpdatedEvent.class));
+        // WHO #meow %tcuhsnfar,333
+        this.fireLine(":irc.network 354 Kitteh 333 #meow ~kitteh meow.test irc.cat Kitteh H 0 :Kitteh");
+        this.fireLine(":irc.network 315 Kitteh #meow :End of WHO list");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ChannelUsersUpdatedEvent.class, e -> e.getSource().size() == 2)));
+    }
+
+    /**
+     * Tests replies to a plain WHO for a nick, naming a tracked channel, not
+     * completing the channel's user list at the end of a user's WHOX query.
+     */
+    @Test
+    public void testWhoXNickQueryThenUserWhoX() {
+        this.joinSelfWho(true);
+        // WHO Cat
+        this.fireLine(":irc.network 352 Kitteh #meow ~cat cat.test irc.cat Cat H :0 Cat Person");
+        this.fireLine(":irc.network 315 Kitteh Cat :End of WHO list");
+        // WHO #meow %cnf
+        this.fireLine(":irc.network 354 Kitteh #meow Cat H");
+        this.fireLine(":irc.network 315 Kitteh #meow :End of WHO list");
+        Assertions.assertFalse(this.actorTracker.getTrackedChannel("#meow").orElseThrow().hasCompleteUserData());
+        Mockito.verify(this.eventManager, Mockito.never()).callEvent(Mockito.any(ChannelUsersUpdatedEvent.class));
+    }
+
+    /**
+     * Tests WHOX replies collected before a reconnect, including ones processed
+     * after the connection ended, not being used for a later RPL_ENDOFWHO.
+     */
+    @Test
+    public void testWhoXReplyClearedOnReconnect() {
+        this.joinSelfWho(true);
+        this.fireLine(":irc.network 354 Kitteh 333 #meow ~cat cat.test irc.cat Cat H 0 :Cat");
+        this.eventManager.callEvent(new ClientConnectionClosedEvent(this.client, true, null, null));
+        // The old connection's replies are still processed after it ends
+        this.fireLine(":irc.network 354 Kitteh 333 #meow ~dog dog.test irc.cat Dog H 0 :Dog");
+        this.fireLine(":irc.network 001 Kitteh :Welcome to the IRC Network Kitteh");
+        // End of someone else's WHOX query
+        this.fireLine(":irc.network 315 Kitteh #meow :End of WHO list");
+        Assertions.assertFalse(this.actorTracker.getTrackedChannel("#meow").orElseThrow().hasCompleteUserData());
+        Mockito.verify(this.eventManager, Mockito.never()).callEvent(Mockito.any(ChannelUsersUpdatedEvent.class));
+    }
+
+    /**
+     * Tests WHOX replies collected before our own PART not being included in
+     * the ChannelUsersUpdatedEvent after rejoining.
+     */
+    @Test
+    public void testWhoXReplyDroppedOnPart() {
+        this.joinSelfWho(true);
+        this.fireLine(":irc.network 354 Kitteh 333 #meow ~cat cat.test irc.cat Cat H 0 :Cat");
+        this.fireLine(":irc.network 354 Kitteh 333 #meow ~kitteh meow.test irc.cat Kitteh H 0 :Kitteh");
+        this.fireLine(":Kitteh!kitteh@meow.test PART #meow");
+        this.fireLine(":irc.network 315 Kitteh #meow :End of WHO list");
+        this.fireLine(":Kitteh!kitteh@meow.test JOIN #meow");
+        this.fireLine(":irc.network 354 Kitteh 333 #meow ~kitteh meow.test irc.cat Kitteh H 0 :Kitteh");
+        this.fireLine(":irc.network 315 Kitteh #meow :End of WHO list");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.any(ChannelUsersUpdatedEvent.class));
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ChannelUsersUpdatedEvent.class, e -> e.getSource().size() == 2)));
+        Assertions.assertEquals(1, this.actorTracker.getTrackedChannel("#meow").orElseThrow().getNicknames().size());
+    }
+
+    /**
+     * Tests WHOX replies collected before our own KICK, with the RPL_ENDOFWHO
+     * arriving after rejoining, not completing the new channel's user list.
+     */
+    @Test
+    public void testWhoXReplyDroppedOnKick() {
+        this.joinSelfWho(true);
+        this.fireLine(":irc.network 354 Kitteh 333 #meow ~cat cat.test irc.cat Cat H 0 :Cat");
+        this.fireLine(":irc.network 354 Kitteh 333 #meow ~kitteh meow.test irc.cat Kitteh H 0 :Kitteh");
+        this.fireLine(":Cat!~cat@cat.test KICK #meow Kitteh :bye");
+        this.fireLine(":Kitteh!kitteh@meow.test JOIN #meow");
+        // With WHOX, an RPL_ENDOFWHO without our replies isn't treated as completing our query
+        this.fireLine(":irc.network 315 Kitteh #meow :End of WHO list");
+        Mockito.verify(this.eventManager, Mockito.never()).callEvent(Mockito.any(ChannelUsersUpdatedEvent.class));
+        Assertions.assertFalse(this.actorTracker.getTrackedChannel("#meow").orElseThrow().hasCompleteUserData());
+    }
+
+    /**
+     * Tests WHO replies whose nick or user contain ! or @ being reported rather
+     * than causing a ClassCastException.
+     */
+    @Test
+    public void testWhoReplyInvalidUser() {
+        this.joinSelfWho(true);
+        this.fireLine(":irc.network 354 Kitteh 333 #meow u h irc.cat Bad!nick H 0 :x");
+        this.fireLine(":irc.network 352 Kitteh #meow u@x h irc.cat Bad2 H :0 x");
+        this.fireLine(":irc.network 354 Kitteh 333 #meow ~cat cat.test irc.cat Cat H 0 :Cat");
+        Mockito.verify(this.exceptionListener, Mockito.times(2)).queue(Mockito.argThat(this.exception(KittehServerMessageException.class, "WHO response has an invalid nick, user or host")));
+        Mockito.verify(this.exceptionListener, Mockito.times(2)).queue(Mockito.any());
+        Assertions.assertTrue(this.actorTracker.getTrackedUser("Cat").isPresent());
+    }
+
+    /**
+     * Tests UnrealIRCd-style flags, with server-specific flags before * and the prefix.
+     */
+    @Test
+    public void testWhoXReplyUnrealFlags() {
+        this.joinSelfWho(true);
+        this.fireLine(":irc.network 354 Kitteh 333 #meow ~cat cat.test irc.cat Cat GrsB*@ catacct :Cat Person");
+        User cat = this.actorTracker.getTrackedUser("Cat").orElseThrow();
+        Assertions.assertTrue(cat.isAway());
+        Assertions.assertEquals("*", cat.getOperatorInformation().orElseThrow());
+        Assertions.assertEquals('o', this.actorTracker.getTrackedChannel("#meow").orElseThrow().getUserModes("Cat").orElseThrow().first().getChar());
+        this.fireLine(":irc.network 354 Kitteh 333 #meow ~cat cat.test irc.cat Cat Hrs@ catacct :Cat Person");
+        Assertions.assertTrue(this.actorTracker.getTrackedUser("Cat").orElseThrow().getOperatorInformation().isEmpty());
     }
 }

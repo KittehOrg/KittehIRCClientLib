@@ -71,6 +71,28 @@ public interface ActorTracker extends Resettable {
     @NonNull Optional<Channel> getTrackedChannel(@NonNull String channel);
 
     /**
+     * Gets if a channel is tracked, without creating a snapshot of it.
+     *
+     * @param channel channel name
+     * @return true if tracked
+     */
+    default boolean isTrackedChannel(@NonNull String channel) {
+        return this.getTrackedChannel(channel).isPresent();
+    }
+
+    /**
+     * Gets a user's modes in a tracked channel, such as op or voice, without
+     * creating a snapshot of the channel.
+     *
+     * @param channel channel name
+     * @param nick nickname of the user
+     * @return the user's modes, empty if the channel isn't tracked or the user isn't in it
+     */
+    default @NonNull Set<ChannelUserMode> getChannelUserModes(@NonNull String channel, @NonNull String nick) {
+        return this.getTrackedChannel(channel).flatMap(ch -> ch.getUserModes(nick)).<Set<ChannelUserMode>>map(Set::copyOf).orElse(Set.of());
+    }
+
+    /**
      * Gets all tracked channels.
      *
      * @return tracked channels
@@ -92,6 +114,15 @@ public interface ActorTracker extends Resettable {
      * @return true if stale
      */
     boolean isStale(@NonNull Staleable staleable);
+
+    /**
+     * Notes that a reply to a channel's user list query was received, so the
+     * query is still in progress. Delays any automatic re-query of that
+     * channel's user list.
+     *
+     * @param channel channel
+     */
+    void setChannelListInProgress(@NonNull String channel);
 
     /**
      * Sets a channel is having had the full user list received.
@@ -162,9 +193,9 @@ public interface ActorTracker extends Resettable {
      * Sets OPER information known about a user.
      *
      * @param nick nick
-     * @param operString oper info
+     * @param operString oper info, or null if the user is known to not be an operator
      */
-    void setUserOperString(@NonNull String nick, @NonNull String operString);
+    void setUserOperString(@NonNull String nick, @Nullable String operString);
 
     /**
      * Sets the real name of the user.

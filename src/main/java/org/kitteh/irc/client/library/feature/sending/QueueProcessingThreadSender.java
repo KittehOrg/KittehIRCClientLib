@@ -24,6 +24,7 @@
 package org.kitteh.irc.client.library.feature.sending;
 
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.kitteh.irc.client.library.Client;
 import org.kitteh.irc.client.library.util.QueueProcessingThread;
 import org.kitteh.irc.client.library.util.Sanity;
@@ -41,6 +42,7 @@ public class QueueProcessingThreadSender extends QueueProcessingThread<String> i
     };
     private final Object sendingLock = new Object();
     private volatile boolean waiting = true;
+    private volatile @Nullable String inFlight;
 
     /**
      * Constructs the sending queue.
@@ -64,10 +66,27 @@ public class QueueProcessingThreadSender extends QueueProcessingThread<String> i
                     return;
                 }
             }
-            if (this.checkReady(message)) {
-                this.consumer.accept(message);
+            this.inFlight = message;
+            try {
+                if (this.checkReady(message)) {
+                    this.consumer.accept(message);
+                }
+            } finally {
+                this.inFlight = null;
             }
         }
+    }
+
+    /**
+     * Gets if the queue contains a specified message, including a message
+     * taken from the queue that is waiting to be sent.
+     *
+     * @param message the message
+     * @return true if the message is queued or waiting to be sent
+     */
+    @Override
+    public boolean contains(@NonNull String message) {
+        return Sanity.nullCheck(message, "Message").equals(this.inFlight) || super.contains(message);
     }
 
     /**
