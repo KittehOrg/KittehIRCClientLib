@@ -40,6 +40,7 @@ import org.kitteh.irc.client.library.event.client.ClientReceiveCommandEvent;
 import org.kitteh.irc.client.library.event.helper.CapabilityNegotiationRequestEvent;
 import org.kitteh.irc.client.library.event.helper.CapabilityNegotiationResponseEvent;
 import org.kitteh.irc.client.library.feature.CapabilityManager;
+import org.kitteh.irc.client.library.feature.ServerInfo;
 import org.kitteh.irc.client.library.feature.filter.CommandFilter;
 
 import java.util.ArrayList;
@@ -59,6 +60,7 @@ public class DefaultCapListener extends AbstractDefaultListenerBase {
     private final List<ServerMessage> capListMessages = new ArrayList<>();
     private final List<CapabilityState> capLs = new ArrayList<>();
     private final List<ServerMessage> capLsMessages = new ArrayList<>();
+    private ServerInfo stateServerInfo;
 
     /**
      * Constructs the listener.
@@ -72,6 +74,7 @@ public class DefaultCapListener extends AbstractDefaultListenerBase {
     @CommandFilter("CAP")
     @Handler(priority = Integer.MAX_VALUE - 1)
     public void cap(ClientReceiveCommandEvent event) {
+        this.updateState();
         if (event.getParameters().size() < 3) {
             this.trackException(event, "CAP message too short");
             return;
@@ -109,6 +112,7 @@ public class DefaultCapListener extends AbstractDefaultListenerBase {
                     this.getClient().getCapabilityManager().setCapabilities(states);
                     this.fire(new CapabilitiesListEvent(this.getClient(), this.capListMessages, states));
                     states.clear();
+                    this.capListMessages.clear();
                 }
                 break;
             case "ls":
@@ -127,6 +131,7 @@ public class DefaultCapListener extends AbstractDefaultListenerBase {
                     responseEvent = new CapabilitiesSupportedListEvent(this.getClient(), this.capLsMessages, this.getClient().getCapabilityManager().isNegotiating(), states);
                     this.fireAndCapReq((CapabilitiesSupportedListEvent) responseEvent);
                     this.capLs.clear();
+                    this.capLsMessages.clear();
                 }
                 break;
             case "nak":
@@ -136,6 +141,9 @@ public class DefaultCapListener extends AbstractDefaultListenerBase {
                 break;
             case "new":
                 List<CapabilityState> statesAdded = new ArrayList<>(this.getClient().getCapabilityManager().getSupportedCapabilities());
+                // NEW for an already-supported capability (e.g. a changed value) replaces the old entry
+                Set<String> newNames = capabilityStateList.stream().map(CapabilityState::getName).collect(Collectors.toSet());
+                statesAdded.removeIf(state -> newNames.contains(state.getName()));
                 statesAdded.addAll(capabilityStateList);
                 this.getClient().getCapabilityManager().setSupportedCapabilities(statesAdded);
                 responseEvent = new CapabilitiesNewSupportedEvent(this.getClient(), event.getSource(), this.getClient().getCapabilityManager().isNegotiating(), capabilityStateList);
@@ -157,6 +165,18 @@ public class DefaultCapListener extends AbstractDefaultListenerBase {
                 this.getClient().sendRawLineImmediately("CAP END");
                 this.getClient().getCapabilityManager().endNegotiation();
             }
+        }
+    }
+
+    private void updateState() {
+        // A new ServerInfo means a new connection, so drop any multi-line reply the last one didn't finish
+        ServerInfo serverInfo = this.getClient().getServerInfo();
+        if (serverInfo != this.stateServerInfo) {
+            this.stateServerInfo = serverInfo;
+            this.capList.clear();
+            this.capListMessages.clear();
+            this.capLs.clear();
+            this.capLsMessages.clear();
         }
     }
 
