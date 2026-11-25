@@ -838,6 +838,12 @@ public class DefaultClient implements Client.WithManagement {
     }
 
     @Override
+    public void removeIntendedChannel(@NonNull String channel) {
+        Sanity.nullCheck(channel, "Channel");
+        this.channelsIntended.remove(channel);
+    }
+
+    @Override
     public @NonNull Listener<String> getOutputListener() {
         return this.outputListener;
     }

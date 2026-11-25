@@ -41,4 +41,15 @@ public class IntendedChannelsTest {
         Assertions.assertTrue(intended.contains("#kitteh[]"));
         Assertions.assertTrue(this.client.getIntendedChannels().isEmpty());
     }
+
+    /**
+     * Tests removing an intended channel without parting, matching per the
+     * casemapping.
+     */
+    @Test
+    public void testRemoveIntended() {
+        this.client.addChannel("#Kitteh[]", "#meow");
+        this.client.removeIntendedChannel("#KITTEH{}");
+        Assertions.assertEquals(Set.of("#meow"), Set.copyOf(this.client.getIntendedChannels()));
+    }
 }

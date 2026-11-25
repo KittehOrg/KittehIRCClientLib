@@ -761,6 +761,15 @@ public interface Client extends ClientLinked {
         @NonNull Set<String> getIntendedChannels();
 
         /**
+         * Removes a channel from the channels the client intends to join,
+         * without sending anything to the server. Used when a join has
+         * failed permanently.
+         *
+         * @param channel channel name, matched per the server's casemapping
+         */
+        void removeIntendedChannel(@NonNull String channel);
+
+        /**
          * Gets the network handler.
          *
          * @return network handler

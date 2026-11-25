@@ -151,6 +151,11 @@ public class FakeClient implements Client.WithManagement {
     }
 
     @Override
+    public void removeIntendedChannel(@NonNull String channel) {
+
+    }
+
+    @Override
     public @NonNull NetworkHandler getNetworkHandler() {
         return null;
     }

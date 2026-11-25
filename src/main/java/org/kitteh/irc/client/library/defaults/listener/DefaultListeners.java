@@ -106,6 +106,12 @@ public enum DefaultListeners implements EventListenerSupplier {
      */
     JOIN(DefaultJoinListener::new),
     /**
+     * JOIN failure handling.
+     *
+     * @see DefaultJoinFailureListener
+     */
+    JOIN_FAILURE(DefaultJoinFailureListener::new),
+    /**
      * KICK handling.
      *
      * @see DefaultKickListener

@@ -21,6 +21,7 @@ import org.kitteh.irc.client.library.element.mode.ChannelUserMode;
 import org.kitteh.irc.client.library.event.channel.ChannelInviteEvent;
 import org.kitteh.irc.client.library.event.channel.ChannelModeEvent;
 import org.kitteh.irc.client.library.event.channel.RequestedChannelJoinCompleteEvent;
+import org.kitteh.irc.client.library.event.channel.ChannelJoinFailureEvent;
 import org.kitteh.irc.client.library.event.channel.UnexpectedChannelLeaveViaKickEvent;
 import org.kitteh.irc.client.library.event.channel.UnexpectedChannelLeaveViaPartEvent;
 import org.kitteh.irc.client.library.event.client.ClientNegotiationCompleteEvent;
@@ -408,6 +409,59 @@ public class DefaultEventListenerTest {
         CISet intended = new CISet(this.client);
         intended.addAll(List.of(channels));
         Mockito.when(this.client.getIntendedChannels()).thenReturn(intended);
+    }
+
+    /**
+     * Tests a temporary JOIN failure firing an event and leaving the
+     * channel intended.
+     */
+    @Test
+    public void testJoinFailureTemporary() {
+        this.setUpSelf(false);
+        this.fireLine(":irc.network 473 Kitteh #Meow :Cannot join channel (+i)");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ChannelJoinFailureEvent.class, event -> "#Meow".equals(event.getChannelName()) && (event.getReason() == ChannelJoinFailureEvent.Reason.INVITE_ONLY) && "Cannot join channel (+i)".equals(event.getMessage()) && !event.isRemovedFromIntended())));
+        Mockito.verify(this.client, Mockito.never()).removeIntendedChannel(Mockito.anyString());
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
+     * Tests 403 for an intended, untracked channel firing an event and
+     * removing the channel from the intended channels.
+     */
+    @Test
+    public void testJoinFailurePermanent() {
+        this.setUpSelf(false);
+        this.setUpIntended("#Meow");
+        this.fireLine(":irc.network 403 Kitteh #meow :No such channel");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ChannelJoinFailureEvent.class, event -> (event.getReason() == ChannelJoinFailureEvent.Reason.NO_SUCH_CHANNEL) && event.isRemovedFromIntended())));
+        Mockito.verify(this.client, Mockito.times(1)).removeIntendedChannel("#meow");
+    }
+
+    /**
+     * Tests 403 and 476 not being treated as JOIN failures for a channel
+     * that isn't intended, or that the client is already in.
+     */
+    @Test
+    public void testJoinFailureOtherCommand() {
+        this.setUpSelf(false);
+        this.setUpIntended();
+        this.fireLine(":irc.network 403 Kitteh #meow :No such channel");
+        this.fireLine(":irc.network 476 Kitteh #meow :Bad Channel Mask");
+        this.joinSelfDifferentCase();
+        this.fireLine(":irc.network 403 Kitteh #meow :No such channel");
+        Mockito.verify(this.eventManager, Mockito.never()).callEvent(Mockito.any(ChannelJoinFailureEvent.class));
+        Mockito.verify(this.client, Mockito.never()).removeIntendedChannel(Mockito.anyString());
+    }
+
+    /**
+     * Tests a too-short JOIN failure numeric being reported.
+     */
+    @Test
+    public void testJoinFailureTooShort() {
+        this.setUpSelf(false);
+        this.fireLine(":irc.network 474 Kitteh");
+        Mockito.verify(this.eventManager, Mockito.never()).callEvent(Mockito.any(ChannelJoinFailureEvent.class));
+        Mockito.verify(this.exceptionListener, Mockito.times(1)).queue(Mockito.argThat(this.exception(KittehServerMessageException.class, "JOIN failure message too short")));
     }
 
     private void joinSelfDifferentCase() {
