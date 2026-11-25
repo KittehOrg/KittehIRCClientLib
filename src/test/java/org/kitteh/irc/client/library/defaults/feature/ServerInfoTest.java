@@ -7,6 +7,7 @@ import org.kitteh.irc.client.library.defaults.element.DefaultISupportParameter;
 import org.kitteh.irc.client.library.defaults.element.isupport.DefaultISupportCaseMapping;
 import org.kitteh.irc.client.library.defaults.element.isupport.DefaultISupportChanModes;
 import org.kitteh.irc.client.library.defaults.element.isupport.DefaultISupportChanTypes;
+import org.kitteh.irc.client.library.defaults.element.isupport.DefaultISupportChannelLen;
 import org.kitteh.irc.client.library.defaults.element.isupport.DefaultISupportUTF8Mapping;
 import org.kitteh.irc.client.library.defaults.element.mode.DefaultChannelMode;
 import org.kitteh.irc.client.library.element.ISupportParameter;
@@ -63,6 +64,22 @@ public class ServerInfoTest {
         Assertions.assertTrue(serverInfo.isValidChannel("~foo"));
         Assertions.assertTrue(serverInfo.isValidChannel("#foo"));
         Assertions.assertFalse(serverInfo.isValidChannel("&foo"));
+    }
+
+    /**
+     * Tests CHANNELLEN applying to isValidChannel but not isValidChannelFromServer.
+     */
+    @Test
+    public void testValidChannelLength() {
+        final Client client = Mockito.mock(Client.class);
+        final DefaultServerInfo serverInfo = new DefaultServerInfo(client);
+        serverInfo.addISupportParameter(new DefaultISupportChannelLen(client, DefaultISupportChannelLen.NAME, "5"));
+        Assertions.assertTrue(serverInfo.isValidChannel("#meow"));
+        Assertions.assertFalse(serverInfo.isValidChannel("#meowmeow"));
+        Assertions.assertTrue(serverInfo.isValidChannelFromServer("#meowmeow"));
+        Assertions.assertFalse(serverInfo.isValidChannelFromServer("!meowmeow"));
+        Assertions.assertFalse(serverInfo.isValidChannelFromServer("#meow meow"));
+        Assertions.assertFalse(serverInfo.isValidChannelFromServer("#"));
     }
 
     /**

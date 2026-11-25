@@ -57,7 +57,7 @@ public class DefaultJoinListener extends AbstractDefaultListenerBase {
             return;
         }
         String channelName = event.getParameters().getFirst();
-        if (!this.getClient().getServerInfo().isValidChannel(channelName)) {
+        if (!this.getClient().getServerInfo().isValidChannelFromServer(channelName)) {
             this.trackException(event, "JOIN message sent for invalid channel name");
             return;
         }

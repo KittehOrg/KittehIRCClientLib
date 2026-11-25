@@ -109,4 +109,9 @@ class StubServerInfo implements ServerInfo {
     public boolean isValidChannel(@NonNull String name) {
         return false;
     }
+
+    @Override
+    public boolean isValidChannelFromServer(@NonNull String name) {
+        return false;
+    }
 }

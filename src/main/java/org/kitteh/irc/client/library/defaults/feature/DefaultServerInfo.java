@@ -186,7 +186,13 @@ public class DefaultServerInfo implements ServerInfo.WithManagement {
     public boolean isValidChannel(@NonNull String name) {
         Sanity.nullCheck(name, "Channel name");
         int channelLengthLimit = this.getChannelLengthLimit();
-        return (name.length() > 1) && ((channelLengthLimit < 0) || (name.length() <= channelLengthLimit)) && this.getChannelPrefixes().contains(name.charAt(0)) && this.channelPattern.matcher(name).matches();
+        return ((channelLengthLimit < 0) || (name.length() <= channelLengthLimit)) && this.isValidChannelFromServer(name);
+    }
+
+    @Override
+    public boolean isValidChannelFromServer(@NonNull String name) {
+        Sanity.nullCheck(name, "Channel name");
+        return (name.length() > 1) && this.getChannelPrefixes().contains(name.charAt(0)) && this.channelPattern.matcher(name).matches();
     }
 
     @Override
@@ -196,7 +202,7 @@ public class DefaultServerInfo implements ServerInfo.WithManagement {
         }
         final char first = name.charAt(0);
         final String shorter = name.substring(1);
-        if (!this.getChannelPrefixes().contains(first) && this.isValidChannel(shorter)) {
+        if (!this.getChannelPrefixes().contains(first) && this.isValidChannelFromServer(shorter)) {
             for (ChannelUserMode mode : this.getChannelUserModes()) {
                 if (mode.getNickPrefix() == first) {
                     return Optional.of(mode);

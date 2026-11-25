@@ -461,7 +461,7 @@ public class DefaultActorTracker implements ActorTracker {
         Optional<Channel> channel = this.getTrackedChannel(name);
         if (channel.isPresent()) {
             return channel.get();
-        } else if (this.client.getServerInfo().isValidChannel(name)) {
+        } else if (this.client.getServerInfo().isValidChannelFromServer(name)) {
             return new IrcChannel(name).snapshot();
         }
         if (name.isEmpty() || name.equals(this.lastServerName)) {
@@ -497,7 +497,7 @@ public class DefaultActorTracker implements ActorTracker {
         Optional<Channel> ch = this.getTrackedChannel(channel);
         if (ch.isPresent()) {
             return ch;
-        } else if (this.client.getServerInfo().isValidChannel(channel)) {
+        } else if (this.client.getServerInfo().isValidChannelFromServer(channel)) {
             return Optional.of(new IrcChannel(channel).snapshot());
         }
         return Optional.empty();

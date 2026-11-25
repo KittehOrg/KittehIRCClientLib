@@ -6,6 +6,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.kitteh.irc.client.library.Client;
 import org.kitteh.irc.client.library.defaults.element.DefaultServerMessage;
+import org.kitteh.irc.client.library.defaults.element.isupport.DefaultISupportChannelLen;
 import org.kitteh.irc.client.library.defaults.element.mode.DefaultChannelMode;
 import org.kitteh.irc.client.library.defaults.element.mode.DefaultUserMode;
 import org.kitteh.irc.client.library.defaults.feature.DefaultActorTracker;
@@ -20,6 +21,7 @@ import org.kitteh.irc.client.library.element.mode.ChannelMode;
 import org.kitteh.irc.client.library.element.mode.ChannelUserMode;
 import org.kitteh.irc.client.library.event.channel.ChannelInviteEvent;
 import org.kitteh.irc.client.library.event.channel.ChannelModeEvent;
+import org.kitteh.irc.client.library.event.channel.ChannelTargetedMessageEvent;
 import org.kitteh.irc.client.library.event.channel.RequestedChannelJoinCompleteEvent;
 import org.kitteh.irc.client.library.event.channel.ChannelJoinFailureEvent;
 import org.kitteh.irc.client.library.event.channel.UnexpectedChannelLeaveViaKickEvent;
@@ -464,10 +466,29 @@ public class DefaultEventListenerTest {
         Mockito.verify(this.exceptionListener, Mockito.times(1)).queue(Mockito.argThat(this.exception(KittehServerMessageException.class, "JOIN failure message too short")));
     }
 
+    /**
+     * Tests a JOIN to a channel longer than CHANNELLEN still being tracked,
+     * as other servers on the network may allow longer names.
+     */
+    @Test
+    public void testJoinLongerThanChannelLen() {
+        DefaultServerInfo realServerInfo = new DefaultServerInfo(this.client);
+        realServerInfo.addISupportParameter(new DefaultISupportChannelLen(this.client, DefaultISupportChannelLen.NAME, "5"));
+        Mockito.when(this.client.getServerInfo()).thenReturn(realServerInfo);
+        this.setUpSelf(false);
+        this.setUpIntended();
+        this.fireLine(":Kitteh!kitteh@meow.test JOIN #meowmeow");
+        Assertions.assertTrue(this.actorTracker.getTrackedChannel("#meowmeow").isPresent());
+        this.fireLine(":Other!other@meow.test PRIVMSG @#meowmeow :hi");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ChannelTargetedMessageEvent.class, event -> "#meowmeow".equals(event.getChannel().getName()))));
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+        Assertions.assertFalse(realServerInfo.isValidChannel("#meowmeow"));
+    }
+
     private void joinSelfDifferentCase() {
         this.setUpSelf(false);
         this.setUpIntended("#Meow");
-        Mockito.when(this.serverInfo.isValidChannel(Mockito.anyString())).thenReturn(true);
+        Mockito.when(this.serverInfo.isValidChannelFromServer(Mockito.anyString())).thenReturn(true);
         this.fireLine(":KITTEH!kitteh@meow.test JOIN #meow");
     }
 
@@ -522,7 +543,7 @@ public class DefaultEventListenerTest {
     @Test
     public void testInviteSelfCaseMapping() {
         Mockito.when(this.serverInfo.getCaseMapping()).thenReturn(CaseMapping.RFC1459);
-        Mockito.when(this.serverInfo.isValidChannel(Mockito.anyString())).thenReturn(true);
+        Mockito.when(this.serverInfo.isValidChannelFromServer(Mockito.anyString())).thenReturn(true);
         Mockito.when(this.client.getActorTracker()).thenReturn(this.actorTracker);
         Mockito.when(this.client.getNick()).thenReturn("Kitteh[]");
         this.setUpIntended("#Meow");

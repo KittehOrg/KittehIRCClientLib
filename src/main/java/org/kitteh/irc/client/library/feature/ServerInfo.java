@@ -330,4 +330,16 @@ public interface ServerInfo {
      * @return true if valid according to the known info
      */
     boolean isValidChannel(@NonNull String name);
+
+    /**
+     * Gets if a given string is a valid name for a channel sent by the
+     * server, according to the available server information. Unlike
+     * {@link #isValidChannel(String)}, this does not apply the channel
+     * length limit, as other clients on the network may join channels
+     * with longer names.
+     *
+     * @param name potentially valid name
+     * @return true if valid according to the known info
+     */
+    boolean isValidChannelFromServer(@NonNull String name);
 }
