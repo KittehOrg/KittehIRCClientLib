@@ -132,7 +132,9 @@ public interface ServerInfo {
 
     /**
      * Gets the casemapping for the server: UTF8MAPPING if supported,
-     * otherwise CASEMAPPING, and by default {@link CaseMapping#RFC1459}.
+     * otherwise CASEMAPPING. If CASEMAPPING is absent the default is
+     * {@link CaseMapping#RFC1459}, and if it names an unrecognized
+     * casemapping the fallback is {@link CaseMapping#ASCII}.
      *
      * @return the casemapping
      */
@@ -142,7 +144,11 @@ public interface ServerInfo {
             return utf8Mapping.get().getCaseMapping();
         }
         Optional<ISupportParameter.CaseMapping> optional = this.getISupportParameter(ISupportParameter.CaseMapping.NAME, ISupportParameter.CaseMapping.class);
-        return optional.map(ISupportParameter.CaseMapping::getCaseMapping).orElse(CaseMapping.RFC1459);
+        if (optional.isPresent()) {
+            return optional.get().getCaseMapping();
+        }
+        // Present but unrecognized: a modern server is unlikely to fold []\~ like rfc1459 does
+        return this.getISupportParameter(ISupportParameter.CaseMapping.NAME).isPresent() ? CaseMapping.ASCII : CaseMapping.RFC1459;
     }
 
     /**

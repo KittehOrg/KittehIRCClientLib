@@ -3,6 +3,7 @@ package org.kitteh.irc.client.library.defaults.feature;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.kitteh.irc.client.library.Client;
+import org.kitteh.irc.client.library.defaults.element.DefaultISupportParameter;
 import org.kitteh.irc.client.library.defaults.element.isupport.DefaultISupportCaseMapping;
 import org.kitteh.irc.client.library.defaults.element.isupport.DefaultISupportChanModes;
 import org.kitteh.irc.client.library.defaults.element.isupport.DefaultISupportChanTypes;
@@ -78,5 +79,19 @@ public class ServerInfoTest {
         Assertions.assertEquals(CaseMapping.RFC8265, serverInfo.getCaseMapping());
         serverInfo.removeISupportParameter(ISupportParameter.UTF8Mapping.NAME);
         Assertions.assertEquals(CaseMapping.ASCII, serverInfo.getCaseMapping());
+    }
+
+    /**
+     * Tests an unrecognized CASEMAPPING falls back to ascii, while an absent one stays rfc1459.
+     */
+    @Test
+    public void testUnknownCaseMapping() {
+        final Client client = Mockito.mock(Client.class);
+        final DefaultServerInfo serverInfo = new DefaultServerInfo(client);
+        // What DefaultISupportManager stores when the CASEMAPPING creator rejects the value
+        serverInfo.addISupportParameter(new DefaultISupportParameter(client, ISupportParameter.CaseMapping.NAME, "some-future-mapping"));
+        Assertions.assertEquals(CaseMapping.ASCII, serverInfo.getCaseMapping());
+        serverInfo.removeISupportParameter(ISupportParameter.CaseMapping.NAME);
+        Assertions.assertEquals(CaseMapping.RFC1459, serverInfo.getCaseMapping());
     }
 }
