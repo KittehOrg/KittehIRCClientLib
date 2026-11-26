@@ -33,6 +33,18 @@ import java.util.Optional;
  */
 public interface MessageTag {
     /**
+     * Represents the `account` tag as specified by the account-tag spec, naming the sender's services account.
+     */
+    interface Account extends MessageTag {
+        /**
+         * Gets the account name.
+         *
+         * @return the account name
+         */
+        @NonNull String getAccount();
+    }
+
+    /**
      * Represents the `bot` tag, flagging any sender with {@link org.kitteh.irc.client.library.element.ISupportParameter.Bot} mode.
      */
     interface Bot extends MessageTag {

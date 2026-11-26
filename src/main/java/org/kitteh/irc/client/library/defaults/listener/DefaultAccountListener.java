@@ -26,10 +26,16 @@ package org.kitteh.irc.client.library.defaults.listener;
 import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.NonNull;
 import org.kitteh.irc.client.library.Client;
+import org.kitteh.irc.client.library.element.MessageTag;
+import org.kitteh.irc.client.library.element.ServerMessage;
 import org.kitteh.irc.client.library.element.User;
 import org.kitteh.irc.client.library.event.client.ClientReceiveCommandEvent;
 import org.kitteh.irc.client.library.event.user.UserAccountStatusEvent;
+import org.kitteh.irc.client.library.feature.CapabilityManager;
 import org.kitteh.irc.client.library.feature.filter.CommandFilter;
+
+import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Default ACCOUNT listener, producing events using default classes.
@@ -59,5 +65,41 @@ public class DefaultAccountListener extends AbstractDefaultListenerBase {
         String accountName = "*".equals(accountParameter) ? null : accountParameter;
         this.fire(new UserAccountStatusEvent(this.getClient(), event.getSource(), (User) event.getActor(), accountName));
         this.getTracker().setUserAccount(((User) event.getActor()).getNick(), accountName);
+    }
+
+    /**
+     * Tracks account changes from the account-tag capability's tag. If the
+     * capability is enabled, a command from a user without the tag means
+     * they aren't logged in. Fires {@link UserAccountStatusEvent} only if a
+     * tracked user's account changed.
+     *
+     * @param event event
+     */
+    @Handler(priority = Integer.MAX_VALUE)
+    public void accountTag(ClientReceiveCommandEvent event) {
+        if (!(event.getActor() instanceof User user)) {
+            return;
+        }
+        // Handled above
+        if ("ACCOUNT".equalsIgnoreCase(event.getCommand())) {
+            return;
+        }
+        ServerMessage message = event.getServerMessage();
+        // Batched messages (e.g. chathistory) may be replayed with old tags
+        if (message.getTag(CapabilityManager.Defaults.BATCH).isPresent()) {
+            return;
+        }
+        if (this.getClient().getCapabilityManager().getCapability(CapabilityManager.Defaults.ACCOUNT_TAG).isEmpty()) {
+            return;
+        }
+        Optional<User> tracked = this.getTracker().getTrackedUser(user.getNick());
+        if (tracked.isEmpty()) {
+            return;
+        }
+        String account = message.getTag("account").flatMap(MessageTag::getValue).orElse(null);
+        if (!Objects.equals(tracked.get().getAccount().orElse(null), account)) {
+            this.fire(new UserAccountStatusEvent(this.getClient(), event.getSource(), tracked.get(), account));
+            this.getTracker().setUserAccount(user.getNick(), account);
+        }
     }
 }
