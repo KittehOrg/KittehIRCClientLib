@@ -874,6 +874,14 @@ public interface Client extends ClientLinked {
         void sendNickChange(@NonNull String newNick);
 
         /**
+         * Sets the services account the client is logged into, as
+         * reported by the server.
+         *
+         * @param account account name, or null if not logged in
+         */
+        void setAccount(@Nullable String account);
+
+        /**
          * Sets the current nickname the client knows it has.
          *
          * @param nick nickname
@@ -973,6 +981,16 @@ public interface Client extends ClientLinked {
      * @return commands
      */
     @NonNull Commands commands();
+
+    /**
+     * Gets the services account the client is logged into, as reported
+     * by the server (RPL_LOGGEDIN / RPL_LOGGEDOUT, e.g. after SASL).
+     * Cleared on reconnect.
+     *
+     * @return account name, if logged in
+     * @see org.kitteh.irc.client.library.event.client.ClientAccountChangeEvent
+     */
+    @NonNull Optional<String> getAccount();
 
     /**
      * Gets the authentication manager.

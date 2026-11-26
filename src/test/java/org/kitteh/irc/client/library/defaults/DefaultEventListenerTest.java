@@ -31,6 +31,7 @@ import org.kitteh.irc.client.library.event.channel.RequestedChannelJoinCompleteE
 import org.kitteh.irc.client.library.event.channel.ChannelJoinFailureEvent;
 import org.kitteh.irc.client.library.event.channel.UnexpectedChannelLeaveViaKickEvent;
 import org.kitteh.irc.client.library.event.channel.UnexpectedChannelLeaveViaPartEvent;
+import org.kitteh.irc.client.library.event.client.ClientAccountChangeEvent;
 import org.kitteh.irc.client.library.event.client.ClientNegotiationCompleteEvent;
 import org.kitteh.irc.client.library.event.client.ClientReceiveCommandEvent;
 import org.kitteh.irc.client.library.event.client.ClientReceiveErrorEvent;
@@ -228,6 +229,30 @@ public class DefaultEventListenerTest {
                 event -> event.getOldUser().getRealName().isEmpty() && "Robert Bob".equals(event.getNewUser().getRealName().orElse(null)) && "Bob".equals(event.getNewUser().getNick()))));
         Assertions.assertTrue(this.actorTracker.getTrackedUser("Bob").isEmpty());
         Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
+     * Tests RPL_LOGGEDIN and RPL_LOGGEDOUT setting the client's account.
+     */
+    @Test
+    public void testLoggedInOut() {
+        Mockito.when(this.client.getActorTracker()).thenReturn(this.actorTracker);
+        Mockito.when(this.client.getNick()).thenReturn("Kitteh");
+        this.fireLine(":irc.network 900 Kitteh Kitteh!kitteh@host kittyacct :You are now logged in as kittyacct");
+        Mockito.verify(this.client, Mockito.times(1)).setAccount("kittyacct");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ClientAccountChangeEvent.class, event -> event.getAccount().equals(Optional.of("kittyacct")))));
+
+        // Already logged in as that account: no event
+        Mockito.when(this.client.getAccount()).thenReturn(Optional.of("kittyacct"));
+        this.fireLine(":irc.network 900 Kitteh Kitteh!kitteh@host kittyacct :You are now logged in as kittyacct");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ClientAccountChangeEvent.class)));
+
+        this.fireLine(":irc.network 901 Kitteh Kitteh!kitteh@host :You are now logged out");
+        Mockito.verify(this.client, Mockito.times(1)).setAccount(null);
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ClientAccountChangeEvent.class, event -> event.getAccount().isEmpty())));
+
+        this.fireLine(":irc.network 900 Kitteh Kitteh!kitteh@host");
+        Mockito.verify(this.exceptionListener, Mockito.times(1)).queue(Mockito.argThat(this.exception(KittehServerMessageException.class, "RPL_LOGGEDIN message too short")));
     }
 
     /**

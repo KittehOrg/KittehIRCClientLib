@@ -202,6 +202,7 @@ public class DefaultClient implements Client.WithManagement {
 
     private String goalNick;
     private String currentNick;
+    private volatile @Nullable String account;
     private String requestedNick;
 
     private final Set<String> channelsIntended = new CISet(this);
@@ -387,6 +388,16 @@ public class DefaultClient implements Client.WithManagement {
     private @NonNull String getJoinLine(@NonNull String channel) {
         String key = this.channelKeys.get(channel);
         return "JOIN " + channel + ((key == null) ? "" : (' ' + key));
+    }
+
+    @Override
+    public @NonNull Optional<String> getAccount() {
+        return Optional.ofNullable(this.account);
+    }
+
+    @Override
+    public void setAccount(@Nullable String account) {
+        this.account = account;
     }
 
     @Override
@@ -993,6 +1004,7 @@ public class DefaultClient implements Client.WithManagement {
     }
 
     private void handleReset() {
+        this.account = null;
         this.batchHold.clear();
         this.nestedBatchHold.clear();
         this.actorTracker.reset();

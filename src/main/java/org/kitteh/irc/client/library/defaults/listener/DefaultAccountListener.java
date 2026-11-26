@@ -29,10 +29,13 @@ import org.kitteh.irc.client.library.Client;
 import org.kitteh.irc.client.library.element.MessageTag;
 import org.kitteh.irc.client.library.element.ServerMessage;
 import org.kitteh.irc.client.library.element.User;
+import org.kitteh.irc.client.library.event.client.ClientAccountChangeEvent;
 import org.kitteh.irc.client.library.event.client.ClientReceiveCommandEvent;
+import org.kitteh.irc.client.library.event.client.ClientReceiveNumericEvent;
 import org.kitteh.irc.client.library.event.user.UserAccountStatusEvent;
 import org.kitteh.irc.client.library.feature.CapabilityManager;
 import org.kitteh.irc.client.library.feature.filter.CommandFilter;
+import org.kitteh.irc.client.library.feature.filter.NumericFilter;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -100,6 +103,31 @@ public class DefaultAccountListener extends AbstractDefaultListenerBase {
         if (!Objects.equals(tracked.get().getAccount().orElse(null), account)) {
             this.fire(new UserAccountStatusEvent(this.getClient(), event.getSource(), tracked.get(), account));
             this.getTracker().setUserAccount(user.getNick(), account);
+        }
+    }
+
+    /**
+     * Tracks the client's own account from RPL_LOGGEDIN and RPL_LOGGEDOUT.
+     *
+     * @param event event
+     */
+    @NumericFilter(900) // LOGGEDIN: <nick> <nick>!<user>@<host> <account> :You are now logged in as <account>
+    @NumericFilter(901) // LOGGEDOUT: <nick> <nick>!<user>@<host> :You are now logged out
+    @Handler(priority = Integer.MAX_VALUE - 1)
+    public void loggedInOut(ClientReceiveNumericEvent event) {
+        String account = null;
+        if (event.getNumeric() == 900) {
+            if (event.getParameters().size() < 3) {
+                this.trackException(event, "RPL_LOGGEDIN message too short");
+                return;
+            }
+            account = event.getParameters().get(2);
+        }
+        String previous = this.getClient().getAccount().orElse(null);
+        this.getClient().setAccount(account);
+        this.getTracker().setUserAccount(this.getClient().getNick(), account);
+        if (!Objects.equals(previous, account)) {
+            this.fire(new ClientAccountChangeEvent(this.getClient(), event.getSource(), account));
         }
     }
 }

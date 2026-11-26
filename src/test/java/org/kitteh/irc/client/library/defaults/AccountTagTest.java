@@ -116,4 +116,18 @@ public class AccountTagTest {
         Assertions.assertEquals(Optional.empty(), this.account("Bob"));
         Assertions.assertEquals(List.of(), this.recorder.accounts);
     }
+
+    @Test
+    public void testLoggedInTracksSelf() throws InterruptedException {
+        this.join(false);
+        Assertions.assertEquals(Optional.empty(), this.client.getAccount());
+        this.client.processLine(":irc.srv 900 Kitteh Kitteh!k@kitteh.test kittyacct :You are now logged in as kittyacct");
+        this.sync();
+        Assertions.assertEquals(Optional.of("kittyacct"), this.client.getAccount());
+        Assertions.assertEquals(Optional.of("kittyacct"), this.account("Kitteh"));
+        this.client.processLine(":irc.srv 901 Kitteh Kitteh!k@kitteh.test :You are now logged out");
+        this.sync();
+        Assertions.assertEquals(Optional.empty(), this.client.getAccount());
+        Assertions.assertEquals(Optional.empty(), this.account("Kitteh"));
+    }
 }

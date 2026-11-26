@@ -102,7 +102,7 @@ public abstract class AbstractSaslProtocol extends AbstractAuthProtocol implemen
         @NumericFilter(900)
         @Handler
         public void loggedIn(ClientReceiveNumericEvent event) {
-            // TODO store account
+            // The account is stored by the default account listener, see Client#getAccount()
         }
 
         @NumericFilter(903)

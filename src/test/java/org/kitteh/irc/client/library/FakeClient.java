@@ -62,6 +62,16 @@ public class FakeClient implements Client.WithManagement {
     }
 
     @Override
+    public void setAccount(@Nullable String account) {
+
+    }
+
+    @Override
+    public @NonNull Optional<String> getAccount() {
+        return Optional.empty();
+    }
+
+    @Override
     public void setCurrentNick(@NonNull String nick) {
 
     }
