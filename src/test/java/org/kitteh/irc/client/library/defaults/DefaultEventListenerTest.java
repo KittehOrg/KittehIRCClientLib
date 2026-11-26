@@ -186,6 +186,33 @@ public class DefaultEventListenerTest {
     }
 
     /**
+     * Tests that a rejected multi-capability request is retried one capability at a time during negotiation.
+     */
+    @Test
+    public void testCapNakRetriesSeparately() {
+        Mockito.when(this.capabilityManager.isNegotiating()).thenReturn(true);
+        this.fireLine(":irc.network CAP * NAK :away-notify -chghost");
+        Mockito.verify(this.client, Mockito.times(1)).sendRawLineImmediately("CAP REQ :away-notify ");
+        Mockito.verify(this.client, Mockito.times(1)).sendRawLineImmediately("CAP REQ :-chghost ");
+        Mockito.verify(this.client, Mockito.never()).sendRawLineImmediately("CAP END");
+
+        // A single capability isn't retried, and negotiation can end
+        this.fireLine(":irc.network CAP * NAK :away-notify ");
+        Mockito.verify(this.client, Mockito.times(1)).sendRawLineImmediately("CAP REQ :away-notify ");
+        Mockito.verify(this.client, Mockito.times(1)).sendRawLineImmediately("CAP END");
+    }
+
+    /**
+     * Tests that a rejected request isn't retried after negotiation.
+     */
+    @Test
+    public void testCapNakNotRetriedAfterNegotiation() {
+        Mockito.when(this.capabilityManager.isNegotiating()).thenReturn(false);
+        this.fireLine(":irc.network CAP * NAK :away-notify chghost");
+        Mockito.verify(this.client, Mockito.never()).sendRawLineImmediately(Mockito.startsWith("CAP"));
+    }
+
+    /**
      * Tests CHGHOST and SETNAME for a user who isn't tracked (e.g. extended-monitor).
      */
     @Test

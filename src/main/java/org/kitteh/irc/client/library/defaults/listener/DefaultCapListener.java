@@ -136,8 +136,25 @@ public class DefaultCapListener extends AbstractDefaultListenerBase {
                 break;
             case "nak":
                 // A rejected request changes nothing
-                responseEvent = new CapabilitiesRejectedEvent(this.getClient(), event.getSource(), this.getClient().getCapabilityManager().isNegotiating(), capabilityStateList);
+                boolean negotiating = this.getClient().getCapabilityManager().isNegotiating();
+                responseEvent = new CapabilitiesRejectedEvent(this.getClient(), event.getSource(), negotiating, capabilityStateList);
+                // Rejection could be for any single entry, try again if multiple were in the request
+                boolean retry = negotiating && (capabilityStateList.size() > 1);
+                if (retry) {
+                    responseEvent.setEndingNegotiation(false);
+                }
                 this.fire(responseEvent);
+                if (retry) {
+                    for (CapabilityState state : capabilityStateList) {
+                        CapabilityRequestCommand request = new CapabilityRequestCommand(this.getClient());
+                        if (state.isDisabled()) {
+                            request.disable(state.getName());
+                        } else {
+                            request.enable(state.getName());
+                        }
+                        request.execute();
+                    }
+                }
                 break;
             case "new":
                 List<CapabilityState> statesAdded = new ArrayList<>(this.getClient().getCapabilityManager().getSupportedCapabilities());
