@@ -24,8 +24,11 @@
 package org.kitteh.irc.client.library.defaults.listener;
 
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.kitteh.irc.client.library.Client;
+import org.kitteh.irc.client.library.defaults.element.DefaultUser;
 import org.kitteh.irc.client.library.element.Channel;
+import org.kitteh.irc.client.library.element.User;
 import org.kitteh.irc.client.library.element.mode.ChannelUserMode;
 import org.kitteh.irc.client.library.event.helper.ClientEvent;
 import org.kitteh.irc.client.library.event.helper.ClientReceiveServerMessageEvent;
@@ -185,6 +188,24 @@ public class AbstractDefaultListenerBase {
                 return new ToStringer(this).toString();
             }
         }
+    }
+
+    /**
+     * Creates a copy of a user snapshot with some details changed, for
+     * users the tracker isn't tracking (and so can't produce a new snapshot).
+     *
+     * @param user user snapshot to copy
+     * @param userString new user string, or null to keep it
+     * @param host new host, or null to keep it
+     * @param realName new real name, or null to keep it
+     * @return new user snapshot
+     */
+    protected @NonNull User copyUntrackedUser(@NonNull User user, @Nullable String userString, @Nullable String host, @Nullable String realName) {
+        String newUserString = (userString == null) ? user.getUserString() : userString;
+        String newHost = (host == null) ? user.getHost() : host;
+        return new DefaultUser(this.getClient(), user.getNick() + '!' + newUserString + '@' + newHost, user.getAccount().orElse(null), user.getAwayMessage().orElse(null),
+                user.getNick(), newUserString, newHost, user.isAway(), user.getOperatorInformation().orElse(null),
+                (realName == null) ? user.getRealName().orElse(null) : realName, user.getServer().orElse(null), user.getChannels());
     }
 
     /**

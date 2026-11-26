@@ -39,6 +39,9 @@ import org.kitteh.irc.client.library.event.client.ClientReceiveNumericEvent;
 import org.kitteh.irc.client.library.event.client.ISupportParameterRemovedEvent;
 import org.kitteh.irc.client.library.event.connection.ClientConnectionClosedEvent;
 import org.kitteh.irc.client.library.event.user.MonitoredNickOnlineEvent;
+import org.kitteh.irc.client.library.event.user.UserHostnameChangeEvent;
+import org.kitteh.irc.client.library.event.user.UserUserStringChangeEvent;
+import org.kitteh.irc.client.library.event.user.UserRealnameChangeEvent;
 import org.kitteh.irc.client.library.event.user.UserModeEvent;
 import org.kitteh.irc.client.library.event.user.UserNickChangeEvent;
 import org.kitteh.irc.client.library.event.user.WallopsEvent;
@@ -180,6 +183,24 @@ public class DefaultEventListenerTest {
         this.fireLine(":irc.network CAP * NAK :sasl -away-notify");
         Mockito.verify(this.capabilityManager, Mockito.never()).updateCapabilities(Mockito.any());
         Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(CapabilitiesRejectedEvent.class)));
+    }
+
+    /**
+     * Tests CHGHOST and SETNAME for a user who isn't tracked (e.g. extended-monitor).
+     */
+    @Test
+    public void testUntrackedUserInfoChanges() {
+        Mockito.when(this.client.getActorTracker()).thenReturn(this.actorTracker);
+        this.fireLine(":Bob!bob@old.host CHGHOST newbob new.host");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(UserHostnameChangeEvent.class,
+                event -> "old.host".equals(event.getOldUser().getHost()) && "new.host".equals(event.getNewUser().getHost()) && "bob".equals(event.getNewUser().getUserString()))));
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(UserUserStringChangeEvent.class,
+                event -> "bob@old.host".equals(event.getOldUser().getUserString() + '@' + event.getOldUser().getHost()) && "Bob!newbob@new.host".equals(event.getNewUser().getName()))));
+        this.fireLine(":Bob!bob@old.host SETNAME :Robert Bob");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(UserRealnameChangeEvent.class,
+                event -> event.getOldUser().getRealName().isEmpty() && "Robert Bob".equals(event.getNewUser().getRealName().orElse(null)) && "Bob".equals(event.getNewUser().getNick()))));
+        Assertions.assertTrue(this.actorTracker.getTrackedUser("Bob").isEmpty());
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
     }
 
     /**

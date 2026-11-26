@@ -61,14 +61,16 @@ public class DefaultSetNameListener extends AbstractDefaultListenerBase {
 
         Optional<User> optUser = this.getTracker().getTrackedUser(user.getNick());
 
+        String newRealName = event.getParameters().getFirst();
+
         if (optUser.isEmpty()) {
             // Not tracked, e.g. a monitored user (extended-monitor) not in any of our channels
+            this.fire(new UserRealnameChangeEvent(this.getClient(), event.getSource(), user, this.copyUntrackedUser(user, null, null, newRealName)));
             return;
         }
 
         User oldUser = optUser.get();
 
-        String newRealName = event.getParameters().getFirst();
         this.getTracker().trackUserRealnameChange(user.getNick(), newRealName);
         this.fire(new UserRealnameChangeEvent(this.getClient(), event.getSource(), oldUser, this.getTracker().getTrackedUser(user.getNick()).get()));
     }

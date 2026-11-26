@@ -62,15 +62,23 @@ public class DefaultChgHostListener extends AbstractDefaultListenerBase {
 
         Optional<User> optUser = this.getTracker().getTrackedUser(user.getNick());
 
+        String newUserString = event.getParameters().get(0);
+        String newHostString = event.getParameters().get(1);
+
         if (optUser.isEmpty()) {
             // Not tracked, e.g. a monitored user (extended-monitor) not in any of our channels
+            User hostChanged = user;
+            if (!user.getHost().equals(newHostString)) {
+                hostChanged = this.copyUntrackedUser(user, null, newHostString, null);
+                this.fire(new UserHostnameChangeEvent(this.getClient(), event.getSource(), user, hostChanged));
+            }
+            if (!user.getUserString().equals(newUserString)) {
+                this.fire(new UserUserStringChangeEvent(this.getClient(), event.getSource(), user, this.copyUntrackedUser(hostChanged, newUserString, null, null)));
+            }
             return;
         }
 
         User oldUser = optUser.get();
-
-        String newUserString = event.getParameters().get(0);
-        String newHostString = event.getParameters().get(1);
 
         if (!user.getHost().equals(newHostString)) {
             this.getTracker().trackUserHostnameChange(user.getNick(), newHostString);
