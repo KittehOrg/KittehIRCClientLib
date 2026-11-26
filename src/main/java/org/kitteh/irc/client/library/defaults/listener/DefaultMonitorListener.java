@@ -75,7 +75,7 @@ public class DefaultMonitorListener extends AbstractDefaultListenerBase {
             String nick = (bang > -1) ? target.substring(0, bang) : target;
             MonitoredNickStatusEvent monitorEvent;
             if (event.getNumeric() == 730) {
-                monitorEvent = new MonitoredNickOnlineEvent(this.getClient(), sourceMessage, nick);
+                monitorEvent = new MonitoredNickOnlineEvent(this.getClient(), sourceMessage, nick, (bang > -1) ? target : null);
             } else {
                 monitorEvent = new MonitoredNickOfflineEvent(this.getClient(), sourceMessage, nick);
             }

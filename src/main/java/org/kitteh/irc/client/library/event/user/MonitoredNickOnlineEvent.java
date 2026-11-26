@@ -24,22 +24,45 @@
 package org.kitteh.irc.client.library.event.user;
 
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.kitteh.irc.client.library.Client;
 import org.kitteh.irc.client.library.element.ServerMessage;
 import org.kitteh.irc.client.library.event.abstractbase.MonitoredNickEventBase;
+import org.kitteh.irc.client.library.util.ToStringer;
+
+import java.util.Optional;
 
 /**
  * A nick tracked by MONITOR is now online!
  */
 public class MonitoredNickOnlineEvent extends MonitoredNickEventBase {
+    private final @Nullable String mask;
+
     /**
      * Constructs the event.
      *
      * @param client the client
      * @param sourceMessage source message
      * @param nick the tracked nick
+     * @param mask the full nick!user@host mask, if the server sent it
      */
-    public MonitoredNickOnlineEvent(@NonNull Client client, @NonNull ServerMessage sourceMessage, @NonNull String nick) {
+    public MonitoredNickOnlineEvent(@NonNull Client client, @NonNull ServerMessage sourceMessage, @NonNull String nick, @Nullable String mask) {
         super(client, sourceMessage, nick);
+        this.mask = mask;
+    }
+
+    /**
+     * Gets the full nick!user@host mask of the now-online user, if the
+     * server sent it (servers may send only the nick).
+     *
+     * @return mask if sent
+     */
+    public @NonNull Optional<String> getMask() {
+        return Optional.ofNullable(this.mask);
+    }
+
+    @Override
+    protected @NonNull ToStringer toStringer() {
+        return super.toStringer().add("mask", this.mask);
     }
 }

@@ -209,8 +209,8 @@ public class DefaultEventListenerTest {
     @Test
     public void testMonitorOnlineMask() {
         this.fireLine(":irc.network 730 Kitteh :Bob!bob@host,Alice");
-        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(MonitoredNickOnlineEvent.class, event -> "Bob".equals(event.getNick()))));
-        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(MonitoredNickOnlineEvent.class, event -> "Alice".equals(event.getNick()))));
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(MonitoredNickOnlineEvent.class, event -> "Bob".equals(event.getNick()) && event.getMask().equals(Optional.of("Bob!bob@host")))));
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(MonitoredNickOnlineEvent.class, event -> "Alice".equals(event.getNick()) && event.getMask().isEmpty())));
     }
 
     /**
