@@ -62,7 +62,7 @@ public class DefaultSetNameListener extends AbstractDefaultListenerBase {
         Optional<User> optUser = this.getTracker().getTrackedUser(user.getNick());
 
         if (optUser.isEmpty()) {
-            this.trackException(event, "Null old user for nick");
+            // Not tracked, e.g. a monitored user (extended-monitor) not in any of our channels
             return;
         }
 

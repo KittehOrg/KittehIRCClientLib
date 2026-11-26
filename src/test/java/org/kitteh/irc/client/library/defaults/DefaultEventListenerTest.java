@@ -38,11 +38,13 @@ import org.kitteh.irc.client.library.event.client.ClientReceiveMotdEvent;
 import org.kitteh.irc.client.library.event.client.ClientReceiveNumericEvent;
 import org.kitteh.irc.client.library.event.client.ISupportParameterRemovedEvent;
 import org.kitteh.irc.client.library.event.connection.ClientConnectionClosedEvent;
+import org.kitteh.irc.client.library.event.user.MonitoredNickOnlineEvent;
 import org.kitteh.irc.client.library.event.user.UserModeEvent;
 import org.kitteh.irc.client.library.event.user.UserNickChangeEvent;
 import org.kitteh.irc.client.library.event.user.WallopsEvent;
 import org.kitteh.irc.client.library.exception.KittehServerMessageException;
 import org.kitteh.irc.client.library.feature.ActorTracker;
+import org.kitteh.irc.client.library.event.capabilities.CapabilitiesRejectedEvent;
 import org.kitteh.irc.client.library.feature.CapabilityManager;
 import org.kitteh.irc.client.library.feature.CaseMapping;
 import org.kitteh.irc.client.library.util.CISet;
@@ -168,6 +170,26 @@ public class DefaultEventListenerTest {
             }
             return true;
         };
+    }
+
+    /**
+     * Tests that a rejected CAP request doesn't change enabled capabilities.
+     */
+    @Test
+    public void testCapNakChangesNothing() {
+        this.fireLine(":irc.network CAP * NAK :sasl -away-notify");
+        Mockito.verify(this.capabilityManager, Mockito.never()).updateCapabilities(Mockito.any());
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(CapabilitiesRejectedEvent.class)));
+    }
+
+    /**
+     * Tests MONITOR online targets sent as full masks.
+     */
+    @Test
+    public void testMonitorOnlineMask() {
+        this.fireLine(":irc.network 730 Kitteh :Bob!bob@host,Alice");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(MonitoredNickOnlineEvent.class, event -> "Bob".equals(event.getNick()))));
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(MonitoredNickOnlineEvent.class, event -> "Alice".equals(event.getNick()))));
     }
 
     /**

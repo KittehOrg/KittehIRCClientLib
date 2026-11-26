@@ -41,6 +41,7 @@ import org.kitteh.irc.client.library.feature.filter.NumericFilter;
 import org.kitteh.irc.client.library.util.Sanity;
 import org.kitteh.irc.client.library.util.ToStringer;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Optional;
@@ -94,8 +95,7 @@ public abstract class AbstractSaslProtocol extends AbstractAuthProtocol implemen
         @Handler
         public void authenticate(ClientReceiveCommandEvent event) {
             if (!event.getParameters().isEmpty()) {
-                String base64 = Base64.getEncoder().encodeToString(AbstractSaslProtocol.this.getAuthLine().getBytes());
-                AbstractSaslProtocol.this.getClient().sendRawLineImmediately("AUTHENTICATE " + base64);
+                AbstractSaslProtocol.this.sendAuthenticateResponse(Base64.getEncoder().encodeToString(AbstractSaslProtocol.this.getAuthLine().getBytes(StandardCharsets.UTF_8)));
             }
         }
 
@@ -116,15 +116,22 @@ public abstract class AbstractSaslProtocol extends AbstractAuthProtocol implemen
         @NumericFilter(905)
         @NumericFilter(906)
         @NumericFilter(907)
-        @NumericFilter(908)
         @Handler
         public void fail(ClientReceiveNumericEvent event) {
             this.finish();
         }
 
         private void finish() {
+            // Only set while holding up registration-time negotiation, so skip if not (or if already finished, e.g. 902 then 904)
+            if (!AbstractSaslProtocol.this.authenticating) {
+                return;
+            }
             AbstractSaslProtocol.this.authenticating = false;
-            AbstractSaslProtocol.this.getClient().sendRawLineImmediately("CAP END"); // TODO event decision
+            Client client = AbstractSaslProtocol.this.getClient();
+            client.sendRawLineImmediately("CAP END"); // TODO event decision
+            if (client instanceof Client.WithManagement managed) {
+                managed.getCapabilityManager().endNegotiation();
+            }
         }
 
         @Override
@@ -164,6 +171,22 @@ public abstract class AbstractSaslProtocol extends AbstractAuthProtocol implemen
      * @return value to encode
      */
     protected abstract @NonNull String getAuthLine();
+
+    /**
+     * Sends a base64-encoded response to the server, split into
+     * AUTHENTICATE lines of at most 400 bytes, with {@code +} for an
+     * empty response or after a final chunk of exactly 400 bytes.
+     *
+     * @param base64 base64-encoded response
+     */
+    protected void sendAuthenticateResponse(@NonNull String base64) {
+        int index = 0;
+        while ((base64.length() - index) >= 400) {
+            this.getClient().sendRawLineImmediately("AUTHENTICATE " + base64.substring(index, index + 400));
+            index += 400;
+        }
+        this.getClient().sendRawLineImmediately("AUTHENTICATE " + ((index == base64.length()) ? "+" : base64.substring(index)));
+    }
 
     @Override
     protected void toString(final ToStringer stringer) {

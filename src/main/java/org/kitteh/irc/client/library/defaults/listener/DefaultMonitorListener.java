@@ -66,7 +66,13 @@ public class DefaultMonitorListener extends AbstractDefaultListenerBase {
             return;
         }
         ServerMessage sourceMessage = event.getSource();
-        for (String nick : event.getParameters().get(1).split(",")) {
+        for (String target : event.getParameters().get(1).split(",")) {
+            if (target.isEmpty()) {
+                continue;
+            }
+            // RPL_MONONLINE targets may be full nick!user@host masks
+            int bang = target.indexOf('!');
+            String nick = (bang > -1) ? target.substring(0, bang) : target;
             MonitoredNickStatusEvent monitorEvent;
             if (event.getNumeric() == 730) {
                 monitorEvent = new MonitoredNickOnlineEvent(this.getClient(), sourceMessage, nick);

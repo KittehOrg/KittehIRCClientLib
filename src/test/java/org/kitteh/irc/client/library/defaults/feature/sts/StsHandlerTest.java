@@ -56,6 +56,26 @@ public class StsHandlerTest {
     }
 
     /**
+     * Checks that an insecure connection ignores a policy without a port,
+     * rather than trying TLS on the current (plaintext) port.
+     */
+    @Test
+    public void testHandlerWhenInsecureWithoutPort() {
+        final FakeClient client = new FakeClient();
+        client.setSecure(false);
+        final StubMachine machine = new StubMachine();
+        StsHandler handler = new StsHandler(machine, client);
+
+        List<CapabilityState> capabilities = new ArrayList<>();
+        final String policyString = "sts=" + StsPolicy.POLICY_OPTION_KEY_DURATION + "=300";
+        capabilities.add(new DefaultCapabilityState(client, policyString));
+        List<ServerMessage> messages = new ArrayList<>();
+        messages.add(new DefaultServerMessage(":test.kitteh CAP ^o^ LS :" + policyString, new ArrayList<>()));
+        handler.onCapLs(new CapabilitiesSupportedListEvent(client, messages, true, capabilities));
+        Assertions.assertEquals(StsClientState.UNKNOWN, machine.getCurrentState());
+    }
+
+    /**
      * Checks that the STS Handler works now that the STS spec has
      * been ratified, and no longer uses a draft/ prefix.
      */

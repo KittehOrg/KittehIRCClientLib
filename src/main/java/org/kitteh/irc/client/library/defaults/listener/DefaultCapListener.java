@@ -135,7 +135,7 @@ public class DefaultCapListener extends AbstractDefaultListenerBase {
                 }
                 break;
             case "nak":
-                this.getClient().getCapabilityManager().updateCapabilities(capabilityStateList);
+                // A rejected request changes nothing
                 responseEvent = new CapabilitiesRejectedEvent(this.getClient(), event.getSource(), this.getClient().getCapabilityManager().isNegotiating(), capabilityStateList);
                 this.fire(responseEvent);
                 break;

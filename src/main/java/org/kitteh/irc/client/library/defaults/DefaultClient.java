@@ -196,6 +196,7 @@ public class DefaultClient implements Client.WithManagement {
     private int pingPurrCount;
 
     private final HashMap<String, BatchReferenceTag> batchHold = new HashMap<>();
+    private final HashMap<String, BatchReferenceTag> nestedBatchHold = new HashMap<>();
     private final InputProcessor processor;
     private ServerInfo.WithManagement serverInfo;
 
@@ -992,6 +993,8 @@ public class DefaultClient implements Client.WithManagement {
     }
 
     private void handleReset() {
+        this.batchHold.clear();
+        this.nestedBatchHold.clear();
         this.actorTracker.reset();
         this.capabilityManager.reset();
         this.serverInfo = this.serverInfoSupplier.apply(this);
@@ -1049,24 +1052,48 @@ public class DefaultClient implements Client.WithManagement {
             event = new ClientReceiveCommandEvent(this, new DefaultServerMessage.StringCommand(commandString, line, tags), actor, commandString, parameters);
         }
 
-        if (!this.batchHold.isEmpty()) {
-            for (MessageTag batchTag : tags) {
-                if (CapabilityManager.Defaults.BATCH.equals(batchTag.getName())) {
-                    if (batchTag.getValue().isPresent()) {
-                        BatchReferenceTag tag = this.batchHold.get(batchTag.getValue().get());
-                        if (tag != null) {
-                            tag.addEvent(event);
-                            this.eventManager.callEvent(new ClientBatchMessageEvent(this, event.getSource(), tag));
-                            return;
-                        }
-                    }
-                    // else improper batch, or intentionally ignored via event
-                    break;
-                }
-            }
+        if (this.holdForBatch(event)) {
+            return;
         }
 
         this.sendLineEvent(event);
+    }
+
+    /**
+     * Holds the event in a batch if it is tagged with one being held.
+     *
+     * @param event event to check
+     * @return true if held
+     */
+    private boolean holdForBatch(@NonNull ClientReceiveServerMessageEvent event) {
+        if (this.batchHold.isEmpty()) {
+            return false;
+        }
+        for (MessageTag batchTag : event.getServerMessage().getTags()) {
+            if (CapabilityManager.Defaults.BATCH.equals(batchTag.getName())) {
+                if (batchTag.getValue().isPresent()) {
+                    String ref = batchTag.getValue().get();
+                    BatchReferenceTag tag = this.batchHold.get(ref);
+                    if (tag == null) {
+                        // Inside a nested batch, whose start is held in an outer batch
+                        tag = this.nestedBatchHold.get(ref);
+                    }
+                    if (tag != null) {
+                        // A nested batch starting: its messages go to the same held batch, to keep their order
+                        List<String> parameters = event.getParameters();
+                        if (CapabilityManager.Defaults.BATCH.equalsIgnoreCase(event.getCommand()) && !parameters.isEmpty() && (parameters.getFirst().length() > 1) && (parameters.getFirst().charAt(0) == '+')) {
+                            this.nestedBatchHold.put(parameters.getFirst().substring(1), tag);
+                        }
+                        tag.addEvent(event);
+                        this.eventManager.callEvent(new ClientBatchMessageEvent(this, event.getSource(), tag));
+                        return true;
+                    }
+                }
+                // else improper batch, or intentionally ignored via event
+                break;
+            }
+        }
+        return false;
     }
 
     private boolean isNumeric(@NonNull String command) {
@@ -1111,8 +1138,14 @@ public class DefaultClient implements Client.WithManagement {
             } else if (plusOrMinus == '-') {
                 BatchReferenceTag tag = this.batchHold.remove(refTag);
                 if (tag != null) {
+                    this.nestedBatchHold.values().removeIf(held -> held == tag);
                     this.eventManager.callEvent(new ClientBatchEndEvent(this, event.getSource(), tag));
-                    tag.getEvents().forEach(this::sendLineEvent);
+                    // Nested batches start during this replay and hold their own messages
+                    for (ClientReceiveServerMessageEvent heldEvent : tag.getEvents()) {
+                        if (!this.holdForBatch(heldEvent)) {
+                            this.sendLineEvent(heldEvent);
+                        }
+                    }
                 }
             } else {
                 exception = new KittehServerMessageException(event.getServerMessage(), "Server sent a BATCH without sufficient information: Missing +/-.");

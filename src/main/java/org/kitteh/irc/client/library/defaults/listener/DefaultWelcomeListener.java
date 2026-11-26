@@ -45,6 +45,8 @@ public class DefaultWelcomeListener extends AbstractDefaultListenerBase {
     @NumericFilter(1)
     @Handler(priority = Integer.MAX_VALUE - 1)
     public void welcome(ClientReceiveNumericEvent event) {
+        // Registration is complete, so capability negotiation is over (e.g. if SASL sent CAP END)
+        this.getClient().getCapabilityManager().endNegotiation();
         if (!event.getParameters().isEmpty()) {
             this.getClient().setCurrentNick(event.getParameters().getFirst());
         } else {

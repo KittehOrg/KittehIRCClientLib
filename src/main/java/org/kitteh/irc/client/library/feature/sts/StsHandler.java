@@ -143,6 +143,10 @@ public class StsHandler {
         }
 
         if (!policy.getOptions().containsKey(StsPolicy.POLICY_OPTION_KEY_PORT)) {
+            if (!this.isSecure) {
+                // The port key is required on an insecure connection, and the current port can't be assumed to serve TLS
+                return;
+            }
             policy.getOptions().put(StsPolicy.POLICY_OPTION_KEY_PORT, Integer.toString(address.getPort())); // spec says port is optional
         }
 

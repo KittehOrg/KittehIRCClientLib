@@ -32,6 +32,7 @@ import org.kitteh.irc.client.library.feature.filter.CommandFilter;
 import org.kitteh.irc.client.library.util.Sanity;
 import org.kitteh.irc.client.library.util.ToStringer;
 
+import java.nio.charset.StandardCharsets;
 import java.security.InvalidKeyException;
 import java.security.KeyFactory;
 import java.security.KeyPair;
@@ -98,7 +99,7 @@ public class SaslEcdsaNist256PChallenge extends AbstractAccountSaslProtocol {
             if (!event.getParameters().isEmpty()) {
                 String base64;
                 if ("+".equals(event.getParameters().getFirst())) {
-                    base64 = Base64.getEncoder().encodeToString(SaslEcdsaNist256PChallenge.this.getAuthLine().getBytes());
+                    base64 = Base64.getEncoder().encodeToString(SaslEcdsaNist256PChallenge.this.getAuthLine().getBytes(StandardCharsets.UTF_8));
                 } else {
                     String challenge = event.getParameters().getFirst();
                     try {
@@ -107,7 +108,7 @@ public class SaslEcdsaNist256PChallenge extends AbstractAccountSaslProtocol {
                         throw new RuntimeException(e); // TODO make this better
                     }
                 }
-                SaslEcdsaNist256PChallenge.this.getClient().sendRawLineImmediately("AUTHENTICATE " + base64);
+                SaslEcdsaNist256PChallenge.this.sendAuthenticateResponse(base64);
             }
         }
     }
