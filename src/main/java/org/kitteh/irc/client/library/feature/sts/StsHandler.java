@@ -105,7 +105,9 @@ public class StsHandler {
 
         // okay, we have an STS capability!
         final CapabilityState sts = potentialStsCapability.get();
-        if (this.machine.getCurrentState() == StsClientState.UNKNOWN) {
+        // On a secure connection every valid policy is handled, so a new one resets the
+        // duration (or removes the policy if 0). On an insecure one, only upgrade once.
+        if (this.client.isSecureConnection() || (this.machine.getCurrentState() == StsClientState.UNKNOWN)) {
             this.handleStsCapability(sts, Collections.singletonList(event.getSource()));
         }
     }

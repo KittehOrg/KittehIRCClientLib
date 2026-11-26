@@ -16,6 +16,8 @@ import org.kitteh.irc.client.library.feature.sts.StsHandler;
 import org.kitteh.irc.client.library.feature.sts.StsMachine;
 import org.kitteh.irc.client.library.feature.sts.StsPolicy;
 import org.kitteh.irc.client.library.feature.sts.StsStorageManager;
+import org.kitteh.irc.client.library.util.HostWithPort;
+import org.mockito.Mockito;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -172,10 +174,37 @@ public class StsHandlerTest {
                 () -> handler.onCapLs(new CapabilitiesSupportedListEvent(client, messages, true, capabilities)));
     }
 
+    /**
+     * Checks that on a secure connection a CAP NEW policy is handled whatever
+     * the current state: it resets the duration, and 0 removes the policy.
+     */
+    @Test
+    public void testHandlerWhenSecureUsingCapNew() {
+        final FakeClient client = new FakeClient() {
+            @Override
+            public @NonNull HostWithPort getServerAddress() {
+                return HostWithPort.of("irc.kitteh.test", 6697);
+            }
+        };
+        client.setSecure(true);
+        final StubMachine machine = new StubMachine();
+        machine.storageManager = Mockito.mock(StsStorageManager.class);
+        machine.setCurrentState(StsClientState.STS_PRESENT_NOW_SECURE);
+        StsHandler handler = new StsHandler(machine, client);
+        ServerMessage message = new DefaultServerMessage(":test.kitteh CAP ^o^ NEW :sts=duration=600", new ArrayList<>());
+
+        handler.onCapNew(new CapabilitiesNewSupportedEvent(client, message, false, List.of(new DefaultCapabilityState(client, "sts=duration=600"))));
+        Mockito.verify(machine.storageManager).addEntry(Mockito.eq("irc.kitteh.test"), Mockito.eq(600L), Mockito.any());
+
+        handler.onCapNew(new CapabilitiesNewSupportedEvent(client, message, false, List.of(new DefaultCapabilityState(client, "sts=duration=0"))));
+        Mockito.verify(machine.storageManager).removeEntry("irc.kitteh.test");
+    }
+
     private static class StubMachine implements StsMachine {
 
         private StsClientState state = StsClientState.UNKNOWN;
         private StsPolicy policy;
+        private StsStorageManager storageManager;
 
         @Override
         public @NonNull StsClientState getCurrentState() {
@@ -189,7 +218,7 @@ public class StsHandlerTest {
 
         @Override
         public @NonNull StsStorageManager getStorageManager() {
-            return null;
+            return this.storageManager;
         }
 
         /**
