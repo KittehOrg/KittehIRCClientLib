@@ -27,7 +27,7 @@ public class CapabilityRequestCommandTest {
         command.enable("meow");
         command.execute();
 
-        Mockito.verify(ircClient).sendRawLineImmediately("CAP REQ :meow ");
+        Mockito.verify(ircClient).sendRawLineImmediately("CAP REQ :meow");
     }
 
     /**
@@ -41,7 +41,21 @@ public class CapabilityRequestCommandTest {
         command.disable("meow");
         command.execute();
 
-        Mockito.verify(ircClient).sendRawLineImmediately("CAP REQ :-meow ");
+        Mockito.verify(ircClient).sendRawLineImmediately("CAP REQ :-meow");
+    }
+
+    /**
+     * Tests several capabilities are space-separated, without a trailing space.
+     */
+    @Test
+    public void testSeveral() {
+        Client ircClient = getClientMock();
+        CapabilityRequestCommand command = new CapabilityRequestCommand(ircClient);
+
+        command.enable("meow").disable("purr").enable("hiss");
+        command.execute();
+
+        Mockito.verify(ircClient).sendRawLineImmediately("CAP REQ :meow -purr hiss");
     }
 
     /**

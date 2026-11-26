@@ -79,11 +79,14 @@ public class CapabilityRequestCommand extends Command<CapabilityRequestCommand> 
     public synchronized void execute() {
         StringBuilder builder = new StringBuilder(200);
         for (String request : this.requests) {
-            if ((!builder.isEmpty()) && ((request.length() + builder.length()) > 200)) {
+            if ((!builder.isEmpty()) && ((request.length() + builder.length() + 1) > 200)) {
                 this.send(builder.toString());
                 builder.setLength(0);
             }
-            builder.append(request).append(' ');
+            if (!builder.isEmpty()) {
+                builder.append(' ');
+            }
+            builder.append(request);
         }
         this.send(builder.toString());
     }

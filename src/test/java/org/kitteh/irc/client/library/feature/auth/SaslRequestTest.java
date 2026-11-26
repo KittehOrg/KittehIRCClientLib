@@ -49,7 +49,7 @@ public class SaslRequestTest {
     @Test
     public void testRegistrationFlow() {
         this.listener.capList(new CapabilitiesSupportedListEvent(this.client, List.of(Mockito.mock(ServerMessage.class)), true, this.caps("sasl=PLAIN,EXTERNAL")));
-        Mockito.verify(this.client).sendRawLineImmediately("CAP REQ :sasl ");
+        Mockito.verify(this.client).sendRawLineImmediately("CAP REQ :sasl");
         this.ack("sasl");
         Mockito.verify(this.client).sendRawLineImmediately("AUTHENTICATE PLAIN");
     }
@@ -72,7 +72,7 @@ public class SaslRequestTest {
         this.capNew("sasl=EXTERNAL");
         Mockito.verify(this.client, Mockito.never()).sendRawLineImmediately(Mockito.anyString());
         this.capNew("sasl=PLAIN");
-        Mockito.verify(this.client).sendRawLineImmediately("CAP REQ :sasl ");
+        Mockito.verify(this.client).sendRawLineImmediately("CAP REQ :sasl");
         this.ack("sasl");
         Mockito.verify(this.client).sendRawLineImmediately("AUTHENTICATE PLAIN");
         // A later, unrelated ACK doesn't start again
@@ -87,7 +87,7 @@ public class SaslRequestTest {
         this.sasl.setReauthenticateOnNew(true);
         Mockito.when(this.capabilityManager.getCapability("sasl")).thenReturn(Optional.of(new DefaultCapabilityState(this.client, "sasl")));
         this.capNew("sasl=PLAIN,EXTERNAL");
-        Mockito.verify(this.client, Mockito.never()).sendRawLineImmediately("CAP REQ :sasl ");
+        Mockito.verify(this.client, Mockito.never()).sendRawLineImmediately("CAP REQ :sasl");
         Mockito.verify(this.client).sendRawLineImmediately("AUTHENTICATE PLAIN");
     }
 }

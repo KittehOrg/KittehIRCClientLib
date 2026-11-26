@@ -193,13 +193,13 @@ public class DefaultEventListenerTest {
     public void testCapNakRetriesSeparately() {
         Mockito.when(this.capabilityManager.isNegotiating()).thenReturn(true);
         this.fireLine(":irc.network CAP * NAK :away-notify -chghost");
-        Mockito.verify(this.client, Mockito.times(1)).sendRawLineImmediately("CAP REQ :away-notify ");
-        Mockito.verify(this.client, Mockito.times(1)).sendRawLineImmediately("CAP REQ :-chghost ");
+        Mockito.verify(this.client, Mockito.times(1)).sendRawLineImmediately("CAP REQ :away-notify");
+        Mockito.verify(this.client, Mockito.times(1)).sendRawLineImmediately("CAP REQ :-chghost");
         Mockito.verify(this.client, Mockito.never()).sendRawLineImmediately("CAP END");
 
         // A single capability isn't retried, and negotiation can end
         this.fireLine(":irc.network CAP * NAK :away-notify ");
-        Mockito.verify(this.client, Mockito.times(1)).sendRawLineImmediately("CAP REQ :away-notify ");
+        Mockito.verify(this.client, Mockito.times(1)).sendRawLineImmediately("CAP REQ :away-notify");
         Mockito.verify(this.client, Mockito.times(1)).sendRawLineImmediately("CAP END");
     }
 
