@@ -29,6 +29,7 @@ import org.kitteh.irc.client.library.Client;
 import org.kitteh.irc.client.library.command.CapabilityRequestCommand;
 import org.kitteh.irc.client.library.element.CapabilityState;
 import org.kitteh.irc.client.library.event.capabilities.CapabilitiesAcknowledgedEvent;
+import org.kitteh.irc.client.library.event.capabilities.CapabilitiesNewSupportedEvent;
 import org.kitteh.irc.client.library.event.capabilities.CapabilitiesRejectedEvent;
 import org.kitteh.irc.client.library.event.capabilities.CapabilitiesSupportedListEvent;
 import org.kitteh.irc.client.library.event.client.ClientReceiveCommandEvent;
@@ -44,42 +45,58 @@ import org.kitteh.irc.client.library.util.ToStringer;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.List;
 import java.util.Optional;
 
 /**
- * SASL authentication. Automatically attempts auth during connection.
+ * SASL authentication. Automatically attempts auth during connection,
+ * and optionally when SASL is newly advertised later.
+ *
+ * @see #setReauthenticateOnNew(boolean)
  */
 public abstract class AbstractSaslProtocol extends AbstractAuthProtocol implements EventListening {
     protected class Listener {
         @Handler(priority = 1)
         public void capList(CapabilitiesSupportedListEvent event) {
             if (event.isNegotiating() && !AbstractSaslProtocol.this.authenticating) {
-                Optional<CapabilityState> state = event.getSupportedCapabilities().stream().filter(c -> c.getName().equalsIgnoreCase(CapabilityManager.Defaults.SASL)).findFirst();
-                if (state.isEmpty()) {
+                if (!AbstractSaslProtocol.this.isOurMechanismSupported(event.getSupportedCapabilities())) {
                     return;
                 }
-                Optional<String> stateValue = state.get().getValue();
-                if (stateValue.isPresent()) {
-                    if (Arrays.stream(stateValue.get().split(",")).noneMatch(mechanism -> mechanism.equalsIgnoreCase(AbstractSaslProtocol.this.saslType))) {
-                        return; // Don't bother if it doesn't support our type
-                    }
-                }
-                new CapabilityRequestCommand(AbstractSaslProtocol.this.getClient()).enable(CapabilityManager.Defaults.SASL).execute();
+                AbstractSaslProtocol.this.requestSasl();
                 event.setEndingNegotiation(false);
                 AbstractSaslProtocol.this.authenticating = true;
             }
         }
 
         @Handler(priority = 1)
+        public void capNew(CapabilitiesNewSupportedEvent event) {
+            if (event.isNegotiating() || !AbstractSaslProtocol.this.reauthenticateOnNew) {
+                return;
+            }
+            if (!AbstractSaslProtocol.this.isOurMechanismSupported(event.getNewCapabilities())) {
+                return;
+            }
+            if (AbstractSaslProtocol.this.getClient().getCapabilityManager().getCapability(CapabilityManager.Defaults.SASL).isPresent()) {
+                // Already enabled (e.g. NEW with changed mechanisms), so no REQ needed
+                AbstractSaslProtocol.this.startAuthentication();
+            } else {
+                AbstractSaslProtocol.this.requestSasl();
+            }
+        }
+
+        @Handler(priority = 1)
         public void capAck(CapabilitiesAcknowledgedEvent event) {
-            if (event.getAcknowledgedCapabilities().stream().anyMatch(c -> c.getName().equalsIgnoreCase(CapabilityManager.Defaults.SASL))) {
+            // Only act on our own request, not e.g. a CAP REQ sent by the user
+            if (AbstractSaslProtocol.this.requested && AbstractSaslProtocol.this.containsSasl(event.getAcknowledgedCapabilities())) {
+                AbstractSaslProtocol.this.requested = false;
                 AbstractSaslProtocol.this.startAuthentication();
             }
         }
 
         @Handler(priority = 1)
         public void capNak(CapabilitiesRejectedEvent event) {
-            if (event.getRejectedCapabilitiesRequest().stream().anyMatch(c -> c.getName().equalsIgnoreCase(CapabilityManager.Defaults.SASL))) {
+            if (AbstractSaslProtocol.this.containsSasl(event.getRejectedCapabilitiesRequest())) {
+                AbstractSaslProtocol.this.requested = false;
                 AbstractSaslProtocol.this.authenticating = false;
             }
         }
@@ -143,6 +160,8 @@ public abstract class AbstractSaslProtocol extends AbstractAuthProtocol implemen
     private Listener listener;
     private final String saslType;
     private volatile boolean authenticating = false;
+    private volatile boolean requested = false;
+    private volatile boolean reauthenticateOnNew = false;
 
     /**
      * Creates an instance.
@@ -153,6 +172,48 @@ public abstract class AbstractSaslProtocol extends AbstractAuthProtocol implemen
     protected AbstractSaslProtocol(@NonNull Client client, @NonNull String saslType) {
         super(client);
         this.saslType = Sanity.nullCheck(saslType, "SASL type");
+    }
+
+    /**
+     * Sets whether to authenticate when the server newly advertises SASL
+     * (CAP NEW, with cap-notify) after registration, such as when services
+     * reconnect. Off by default, since logging in mid-session can change
+     * what applies to the client (e.g. account-based modes or hosts).
+     * Authentication during registration is unaffected.
+     *
+     * @param reauthenticateOnNew true to authenticate on CAP NEW
+     */
+    public void setReauthenticateOnNew(boolean reauthenticateOnNew) {
+        this.reauthenticateOnNew = reauthenticateOnNew;
+    }
+
+    /**
+     * Gets whether this authenticates when the server newly advertises
+     * SASL after registration.
+     *
+     * @return true if authenticating on CAP NEW
+     * @see #setReauthenticateOnNew(boolean)
+     */
+    public boolean isReauthenticateOnNew() {
+        return this.reauthenticateOnNew;
+    }
+
+    private void requestSasl() {
+        this.requested = true;
+        new CapabilityRequestCommand(this.getClient()).enable(CapabilityManager.Defaults.SASL).execute();
+    }
+
+    private boolean containsSasl(@NonNull List<CapabilityState> states) {
+        return states.stream().anyMatch(c -> c.getName().equalsIgnoreCase(CapabilityManager.Defaults.SASL));
+    }
+
+    private boolean isOurMechanismSupported(@NonNull List<CapabilityState> states) {
+        Optional<CapabilityState> state = states.stream().filter(c -> c.getName().equalsIgnoreCase(CapabilityManager.Defaults.SASL)).findFirst();
+        if (state.isEmpty()) {
+            return false;
+        }
+        // No value means mechanisms aren't listed, so try anyway
+        return state.get().getValue().map(value -> Arrays.stream(value.split(",")).anyMatch(mechanism -> mechanism.equalsIgnoreCase(this.saslType))).orElse(true);
     }
 
     @Override
