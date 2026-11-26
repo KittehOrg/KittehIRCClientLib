@@ -31,6 +31,7 @@ import org.kitteh.irc.client.library.element.User;
 import org.kitteh.irc.client.library.event.channel.ChannelJoinEvent;
 import org.kitteh.irc.client.library.event.channel.RequestedChannelJoinCompleteEvent;
 import org.kitteh.irc.client.library.event.client.ClientReceiveCommandEvent;
+import org.kitteh.irc.client.library.feature.CapabilityManager;
 import org.kitteh.irc.client.library.feature.filter.CommandFilter;
 
 import java.util.HashSet;
@@ -84,6 +85,9 @@ public class DefaultJoinListener extends AbstractDefaultListenerBase {
             if (this.getClient().getActorTracker().shouldQueryChannelInformation()) {
                 this.getClient().sendRawLine("MODE " + channelName);
                 this.getClient().sendRawLine(DefaultWhoListener.getChannelWhoCommand(this.getClient(), channelName));
+            } else if (this.getClient().getCapabilityManager().getCapability(CapabilityManager.Defaults.NO_IMPLICIT_NAMES).isPresent()) {
+                // Not querying with WHO, so ask for the NAMES reply the server no longer sends on its own
+                this.getClient().sendRawLine("NAMES " + channelName);
             }
             if (this.getClient().getIntendedChannels().contains(channelName)) {
                 joinEvent = new RequestedChannelJoinCompleteEvent(this.getClient(), event.getSource(), channel, user);

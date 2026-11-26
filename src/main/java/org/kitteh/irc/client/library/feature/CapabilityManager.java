@@ -148,6 +148,17 @@ public interface CapabilityManager {
         public static final String MULTI_PREFIX = "multi-prefix";
 
         /**
+         * Disables the NAMES reply the server would otherwise send after
+         * the client joins a channel. The WHO query KICL sends on join
+         * gives the full user list, so the NAMES reply isn't needed. If
+         * channel information isn't being queried, KICL sends an explicit
+         * NAMES instead.
+         *
+         * @see ActorTracker#shouldQueryChannelInformation()
+         */
+        public static final String NO_IMPLICIT_NAMES = "no-implicit-names";
+
+        /**
          * Server time message tag.
          *
          * @see ServerMessage#getTags()

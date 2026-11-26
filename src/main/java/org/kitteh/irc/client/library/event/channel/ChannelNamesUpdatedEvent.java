@@ -29,11 +29,18 @@ import org.kitteh.irc.client.library.element.Channel;
 import org.kitteh.irc.client.library.element.ServerMessage;
 import org.kitteh.irc.client.library.event.abstractbase.ChannelMultipleMessageEventBase;
 import org.kitteh.irc.client.library.event.helper.ChannelEvent;
+import org.kitteh.irc.client.library.feature.CapabilityManager;
 
 import java.util.List;
 
 /**
  * Called after completion of a NAMES command, or after joining a channel.
+ * <p>
+ * When the {@value CapabilityManager.Defaults#NO_IMPLICIT_NAMES} capability
+ * is enabled, the server doesn't send NAMES after joining, so this isn't
+ * called on join unless KICL sent NAMES itself (only when channel
+ * information isn't queried with WHO). For the user list being ready after
+ * joining, {@link ChannelUsersUpdatedEvent} is fired when the WHO completes.
  */
 public class ChannelNamesUpdatedEvent extends ChannelMultipleMessageEventBase implements ChannelEvent {
     /**

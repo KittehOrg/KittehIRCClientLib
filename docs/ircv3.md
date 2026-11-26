@@ -11,6 +11,10 @@ See the `CapabilityManager` and `CapabilityRequestCommand` for more details.
 * Standard Replies (FAIL, NOTE, WARN) and ACK.
 * multi-prefix
     * Prefixes sorted by importance according to ISUPPORT info.
+* no-implicit-names
+    * Skips the NAMES reply after joining, since the WHO sent on join gets the full user list.
+    * If channel information querying is disabled, an explicit NAMES is sent instead.
+    * `ChannelNamesUpdatedEvent` isn't fired on join when this is enabled; use `ChannelUsersUpdatedEvent`.
 * sasl
     * This is requested if the below mechanism classes are used and given to the AuthManager.
         * PLAIN - `SaslPlain`.

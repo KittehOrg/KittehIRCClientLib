@@ -696,6 +696,40 @@ public class DefaultEventListenerTest {
     }
 
     /**
+     * Tests own JOIN with no-implicit-names relying on WHO, not sending NAMES.
+     */
+    @Test
+    public void testNoImplicitNamesWithWho() {
+        Mockito.when(this.capabilityManager.getCapability(CapabilityManager.Defaults.NO_IMPLICIT_NAMES)).thenReturn(Optional.of(Mockito.mock(CapabilityState.class)));
+        this.joinSelfWho(false);
+        Mockito.verify(this.client, Mockito.times(1)).sendRawLine("WHO #meow");
+        Mockito.verify(this.client, Mockito.never()).sendRawLine("NAMES #meow");
+    }
+
+    /**
+     * Tests own JOIN with no-implicit-names and no channel querying, sending NAMES.
+     */
+    @Test
+    public void testNoImplicitNamesWithoutQuery() {
+        Mockito.when(this.capabilityManager.getCapability(CapabilityManager.Defaults.NO_IMPLICIT_NAMES)).thenReturn(Optional.of(Mockito.mock(CapabilityState.class)));
+        this.actorTracker.setQueryChannelInformation(false);
+        this.joinSelfDifferentCase();
+        Mockito.verify(this.client, Mockito.times(1)).sendRawLine("NAMES #meow");
+        Mockito.verify(this.client, Mockito.never()).sendRawLine("MODE #meow");
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
+     * Tests own JOIN without no-implicit-names or channel querying, relying on the server's NAMES.
+     */
+    @Test
+    public void testNoQueryWithoutNoImplicitNames() {
+        this.actorTracker.setQueryChannelInformation(false);
+        this.joinSelfDifferentCase();
+        Mockito.verify(this.client, Mockito.never()).sendRawLine(Mockito.anyString());
+    }
+
+    /**
      * Tests own JOIN sending a plain WHO without WHOX.
      */
     @Test
