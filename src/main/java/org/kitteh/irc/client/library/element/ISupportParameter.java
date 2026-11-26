@@ -63,6 +63,25 @@ public interface ISupportParameter extends ClientLinked {
     }
 
     /**
+     * Represents the extended ban type(s) matching account names, as
+     * defined by the IRCv3 account-extban specification.
+     */
+    interface AccountExtBan extends ISupportParameter {
+        /**
+         * Parameter name.
+         */
+        String NAME = "ACCOUNTEXTBAN";
+
+        /**
+         * Gets the names of the extended ban type that matches account
+         * names, in the order the server listed them.
+         *
+         * @return list of at least one name
+         */
+        @NonNull List<String> getNames();
+    }
+
+    /**
      * Represents the length limit of an away reason.
      */
     interface AwayLen extends IntegerParameter {

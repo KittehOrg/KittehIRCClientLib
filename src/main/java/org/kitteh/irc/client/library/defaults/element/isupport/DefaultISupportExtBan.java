@@ -27,6 +27,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.kitteh.irc.client.library.Client;
 import org.kitteh.irc.client.library.element.ISupportParameter;
+import org.kitteh.irc.client.library.exception.KittehServerISupportException;
 
 import java.util.Collections;
 import java.util.HashSet;
@@ -37,7 +38,7 @@ import java.util.Set;
  * Default implementation of {@link ExtBan}.
  */
 public class DefaultISupportExtBan extends DefaultISupportParameterValueRequired implements ISupportParameter.ExtBan {
-    private final Character prefix;
+    private final @Nullable Character prefix;
     private final Set<Character> types;
 
     /**
@@ -49,7 +50,10 @@ public class DefaultISupportExtBan extends DefaultISupportParameterValueRequired
      */
     public DefaultISupportExtBan(@NonNull Client client, @NonNull String name, @Nullable String value) {
         super(client, name, value);
-        String[] split = value.split(",");
+        String[] split = value.split(",", -1);
+        if (split.length != 2) {
+            throw new KittehServerISupportException(name, "Value must be in the form [prefix],types");
+        }
         this.prefix = split[0].isEmpty() ? null : split[0].charAt(0);
         Set<Character> types = new HashSet<>();
         for (char c : split[1].toCharArray()) {
@@ -60,7 +64,7 @@ public class DefaultISupportExtBan extends DefaultISupportParameterValueRequired
 
     @Override
     public @NonNull Optional<Character> getPrefix() {
-        return Optional.of(this.prefix);
+        return Optional.ofNullable(this.prefix);
     }
 
     @Override

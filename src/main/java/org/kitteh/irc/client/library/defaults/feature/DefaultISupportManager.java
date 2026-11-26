@@ -46,6 +46,7 @@ public class DefaultISupportManager extends AbstractNameValueProcessor<ISupportP
      */
     public DefaultISupportManager(Client.@NonNull WithManagement client) {
         super(client);
+        this.registerParameter(ISupportParameter.AccountExtBan.NAME, DefaultISupportAccountExtBan::new);
         this.registerParameter(ISupportParameter.AwayLen.NAME, DefaultISupportAwayLen::new);
         this.registerParameter(ISupportParameter.Bot.NAME, DefaultISupportBot::new);
         this.registerParameter(ISupportParameter.CaseMapping.NAME, DefaultISupportCaseMapping::new);

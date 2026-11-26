@@ -122,6 +122,29 @@ public interface ServerInfo {
     @NonNull Optional<String> getAddress();
 
     /**
+     * Gets a ban mask matching the given account name, built from the
+     * EXTBAN and ACCOUNTEXTBAN (IRCv3 account-extban) parameters. The mask
+     * is the EXTBAN prefix (if any), the first ACCOUNTEXTBAN name, a colon,
+     * and the account, such as <code>$a:bob</code> or
+     * <code>~account:bob</code>. The mask can be used with ban, ban
+     * exception, and invite exception modes.
+     *
+     * @param account account name
+     * @return the mask, or empty if the server does not advertise both
+     *     EXTBAN and ACCOUNTEXTBAN
+     */
+    default @NonNull Optional<String> getAccountExtBanMask(@NonNull String account) {
+        Sanity.noSpaces(Sanity.safeMessageCheck(account, "Account"), "Account");
+        Sanity.truthiness(!account.isEmpty(), "Account cannot be empty");
+        Optional<ISupportParameter.ExtBan> extBan = this.getISupportParameter(ISupportParameter.ExtBan.NAME, ISupportParameter.ExtBan.class);
+        Optional<ISupportParameter.AccountExtBan> accountExtBan = this.getISupportParameter(ISupportParameter.AccountExtBan.NAME, ISupportParameter.AccountExtBan.class);
+        if (extBan.isEmpty() || accountExtBan.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(extBan.get().getPrefix().map(String::valueOf).orElse("") + accountExtBan.get().getNames().getFirst() + ':' + account);
+    }
+
+    /**
      * Gets the maximum length of away reasons.
      *
      * @return away reason length limit or -1 if unknown
