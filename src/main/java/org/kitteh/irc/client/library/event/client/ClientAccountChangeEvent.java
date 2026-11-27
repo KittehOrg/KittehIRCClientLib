@@ -34,7 +34,8 @@ import java.util.Optional;
 
 /**
  * The services account the Client is logged into has changed, as reported
- * by RPL_LOGGEDIN (900) or RPL_LOGGEDOUT (901).
+ * by RPL_LOGGEDIN (900), RPL_LOGGEDOUT (901), or an account-notify
+ * ACCOUNT message about the client.
  *
  * @see Client#getAccount()
  */

@@ -256,6 +256,33 @@ public class DefaultEventListenerTest {
     }
 
     /**
+     * Tests an account-notify ACCOUNT message about the client setting its
+     * account, and one about another user not doing so.
+     */
+    @Test
+    public void testAccountMessageAboutSelf() {
+        Mockito.when(this.client.getActorTracker()).thenReturn(this.actorTracker);
+        Mockito.when(this.client.getNick()).thenReturn("Kitteh");
+        this.fireLine(":Bob!bob@host ACCOUNT bobacct");
+        Mockito.verify(this.client, Mockito.never()).setAccount(Mockito.any());
+        Mockito.verify(this.eventManager, Mockito.never()).callEvent(Mockito.argThat(this.match(ClientAccountChangeEvent.class)));
+
+        this.fireLine(":kitteh!kitteh@host ACCOUNT kittyacct");
+        Mockito.verify(this.client, Mockito.times(1)).setAccount("kittyacct");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ClientAccountChangeEvent.class, event -> event.getAccount().equals(Optional.of("kittyacct")))));
+
+        // RPL_LOGGEDIN for the same account (sent alongside ACCOUNT by some services): no second event
+        Mockito.when(this.client.getAccount()).thenReturn(Optional.of("kittyacct"));
+        this.fireLine(":irc.network 900 Kitteh Kitteh!kitteh@host kittyacct :You are now logged in as kittyacct");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ClientAccountChangeEvent.class)));
+
+        this.fireLine(":Kitteh!kitteh@host ACCOUNT *");
+        Mockito.verify(this.client, Mockito.times(1)).setAccount(null);
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ClientAccountChangeEvent.class, event -> event.getAccount().isEmpty())));
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
      * Tests MONITOR online targets sent as full masks.
      */
     @Test

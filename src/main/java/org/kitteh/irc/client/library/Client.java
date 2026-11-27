@@ -984,7 +984,8 @@ public interface Client extends ClientLinked {
 
     /**
      * Gets the services account the client is logged into, as reported
-     * by the server (RPL_LOGGEDIN / RPL_LOGGEDOUT, e.g. after SASL).
+     * by the server (RPL_LOGGEDIN / RPL_LOGGEDOUT, e.g. after SASL, or an
+     * account-notify ACCOUNT message about the client).
      * Cleared on reconnect.
      *
      * @return account name, if logged in

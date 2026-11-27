@@ -25,6 +25,7 @@ package org.kitteh.irc.client.library.defaults.listener;
 
 import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.kitteh.irc.client.library.Client;
 import org.kitteh.irc.client.library.element.MessageTag;
 import org.kitteh.irc.client.library.element.ServerMessage;
@@ -32,6 +33,7 @@ import org.kitteh.irc.client.library.element.User;
 import org.kitteh.irc.client.library.event.client.ClientAccountChangeEvent;
 import org.kitteh.irc.client.library.event.client.ClientReceiveCommandEvent;
 import org.kitteh.irc.client.library.event.client.ClientReceiveNumericEvent;
+import org.kitteh.irc.client.library.event.helper.ServerMessageEvent;
 import org.kitteh.irc.client.library.event.user.UserAccountStatusEvent;
 import org.kitteh.irc.client.library.feature.CapabilityManager;
 import org.kitteh.irc.client.library.feature.filter.CommandFilter;
@@ -66,8 +68,13 @@ public class DefaultAccountListener extends AbstractDefaultListenerBase {
         }
         String accountParameter = event.getParameters().getFirst();
         String accountName = "*".equals(accountParameter) ? null : accountParameter;
-        this.fire(new UserAccountStatusEvent(this.getClient(), event.getSource(), (User) event.getActor(), accountName));
-        this.getTracker().setUserAccount(((User) event.getActor()).getNick(), accountName);
+        User user = (User) event.getActor();
+        this.fire(new UserAccountStatusEvent(this.getClient(), event.getSource(), user, accountName));
+        this.getTracker().setUserAccount(user.getNick(), accountName);
+        // account-notify also sends ACCOUNT about the client itself, which may be the only notice (e.g. Ergo's NickServ)
+        if (this.getClient().getServerInfo().getCaseMapping().areEqualIgnoringCase(user.getNick(), this.getClient().getNick())) {
+            this.setOwnAccount(event, accountName);
+        }
     }
 
     /**
@@ -108,6 +115,7 @@ public class DefaultAccountListener extends AbstractDefaultListenerBase {
 
     /**
      * Tracks the client's own account from RPL_LOGGEDIN and RPL_LOGGEDOUT.
+     * An ACCOUNT message about the client does the same.
      *
      * @param event event
      */
@@ -123,9 +131,13 @@ public class DefaultAccountListener extends AbstractDefaultListenerBase {
             }
             account = event.getParameters().get(2);
         }
+        this.getTracker().setUserAccount(this.getClient().getNick(), account);
+        this.setOwnAccount(event, account);
+    }
+
+    private void setOwnAccount(@NonNull ServerMessageEvent event, @Nullable String account) {
         String previous = this.getClient().getAccount().orElse(null);
         this.getClient().setAccount(account);
-        this.getTracker().setUserAccount(this.getClient().getNick(), account);
         if (!Objects.equals(previous, account)) {
             this.fire(new ClientAccountChangeEvent(this.getClient(), event.getSource(), account));
         }
