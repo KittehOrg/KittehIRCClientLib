@@ -511,7 +511,17 @@ public class DefaultClient implements Client.WithManagement {
 
     @Override
     public void knockChannel(@NonNull String channelName) {
-        this.sendRawLine("KNOCK " + Sanity.nullCheck(channelName, "Channel"));
+        this.knockChannel(channelName, this.defaultMessageMap.getDefault(DefaultMessageType.KNOCK).orElse(null));
+    }
+
+    @Override
+    public void knockChannel(@NonNull String channelName, @Nullable String message) {
+        Sanity.safeMessageCheck(channelName, "Channel");
+        if (message == null) {
+            this.sendRawLine("KNOCK " + channelName);
+        } else {
+            this.sendRawLine("KNOCK " + channelName + " :" + Sanity.safeMessageCheck(message, "Knock message"));
+        }
     }
 
     @Override

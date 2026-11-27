@@ -35,6 +35,12 @@ public enum DefaultMessageType {
      */
     KICK,
     /**
+     * When a channel is KNOCKed on with no message supplied. Unset by
+     * default, so no message is sent; some servers (e.g. InspIRCd) reject a
+     * KNOCK without one.
+     */
+    KNOCK,
+    /**
      * When a channel is parted with no reason supplied.
      */
     PART,

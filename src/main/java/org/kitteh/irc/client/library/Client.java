@@ -1163,11 +1163,21 @@ public interface Client extends ClientLinked {
     }
 
     /**
-     * KNOCKs on a +i (but not +p) channel, requesting an INVITE.
+     * KNOCKs on a +i (but not +p) channel, requesting an INVITE, with the
+     * default {@link DefaultMessageType#KNOCK} message if one is set.
      *
      * @param channelName the channel to send the KNOCK for.
      */
     void knockChannel(@NonNull String channelName);
+
+    /**
+     * KNOCKs on a +i (but not +p) channel, requesting an INVITE.
+     *
+     * @param channelName the channel to send the KNOCK for.
+     * @param message message shown to the channel's operators, or null to
+     * send none (which some servers, e.g. InspIRCd, reject)
+     */
+    void knockChannel(@NonNull String channelName, @Nullable String message);
 
     /**
      * Triggers a reconnect, quitting with the default {@link

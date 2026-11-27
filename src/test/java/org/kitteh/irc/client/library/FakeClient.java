@@ -377,6 +377,11 @@ public class FakeClient implements Client.WithManagement {
     }
 
     @Override
+    public void knockChannel(@NonNull String channelName, @Nullable String message) {
+
+    }
+
+    @Override
     public void removeChannel(@NonNull String channel) {
 
     }
