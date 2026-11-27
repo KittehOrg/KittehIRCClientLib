@@ -32,6 +32,7 @@ import org.kitteh.irc.client.library.event.channel.ChannelJoinFailureEvent;
 import org.kitteh.irc.client.library.event.channel.UnexpectedChannelLeaveViaKickEvent;
 import org.kitteh.irc.client.library.event.channel.UnexpectedChannelLeaveViaPartEvent;
 import org.kitteh.irc.client.library.event.client.ClientAccountChangeEvent;
+import org.kitteh.irc.client.library.event.client.ClientAwayStatusChangeEvent;
 import org.kitteh.irc.client.library.event.client.ClientNegotiationCompleteEvent;
 import org.kitteh.irc.client.library.event.client.ClientReceiveCommandEvent;
 import org.kitteh.irc.client.library.event.client.ClientReceiveErrorEvent;
@@ -907,6 +908,30 @@ public class DefaultEventListenerTest {
         cat = this.actorTracker.getTrackedUser("Cat").orElseThrow();
         Assertions.assertFalse(cat.isAway());
         Assertions.assertTrue(cat.getAwayMessage().isEmpty());
+    }
+
+    /**
+     * Tests RPL_NOWAWAY and RPL_UNAWAY updating the client's own user.
+     */
+    @Test
+    public void testOwnAwayNumerics() {
+        this.joinSelfWho(false);
+        Mockito.when(this.client.getNick()).thenReturn("Kitteh");
+        this.fireLine(":irc.network 306 Kitteh :You have been marked as being away");
+        Assertions.assertTrue(this.actorTracker.getTrackedUser("Kitteh").orElseThrow().isAway());
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ClientAwayStatusChangeEvent.class, ClientAwayStatusChangeEvent::isNowAway)));
+
+        // An echoed AWAY (e.g. Ergo) supplies the message, which a repeated 306 keeps
+        this.fireLine(":Kitteh!kitteh@meow.test AWAY :gone");
+        this.fireLine(":irc.network 306 Kitteh :You have been marked as being away");
+        Assertions.assertEquals("gone", this.actorTracker.getTrackedUser("Kitteh").orElseThrow().getAwayMessage().orElseThrow());
+
+        this.fireLine(":irc.network 305 Kitteh :You are no longer marked as being away");
+        User self = this.actorTracker.getTrackedUser("Kitteh").orElseThrow();
+        Assertions.assertFalse(self.isAway());
+        Assertions.assertTrue(self.getAwayMessage().isEmpty());
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ClientAwayStatusChangeEvent.class, e -> !e.isNowAway())));
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
     }
 
     /**

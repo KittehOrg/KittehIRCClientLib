@@ -52,6 +52,8 @@ public class DefaultAwayListener extends AbstractDefaultListenerBase {
     @NumericFilter(306) // NOWAWAY
     @Handler(priority = Integer.MAX_VALUE - 1)
     public void away(ClientReceiveNumericEvent event) {
+        // The reply has no away message; an existing one (e.g. from an echoed AWAY) is kept while away
+        this.getTracker().setUserAway(this.getClient().getNick(), event.getNumeric() == 306);
         this.fire(new ClientAwayStatusChangeEvent(this.getClient(), event.getSource(), event.getNumeric() == 306));
     }
 
