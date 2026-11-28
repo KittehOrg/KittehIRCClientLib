@@ -32,6 +32,7 @@ public class ReconnectTest {
     private Client.WithManagement client;
     private final List<String> queued = new CopyOnWriteArrayList<>();
     private volatile boolean alive;
+    private volatile CountDownLatch registrationSent;
 
     private class RecordingQueue implements MessageSendingQueue {
         @Override
@@ -69,7 +70,12 @@ public class ReconnectTest {
             @Override
             public @NonNull ClientConnection connect(Client.@NonNull WithManagement client) {
                 ReconnectTest.this.alive = true;
+                CountDownLatch sent = new CountDownLatch(1);
+                ReconnectTest.this.registrationSent = sent;
                 client.beginMessageSendingImmediate(line -> {
+                    if (line.startsWith("NICK ")) { // Sent after USER
+                        sent.countDown();
+                    }
                 }); // Registration is sent, as by a real connection
                 return new ClientConnection() {
                     @Override
@@ -126,6 +132,13 @@ public class ReconnectTest {
         Assertions.assertTrue(sync.latch.await(5, TimeUnit.SECONDS));
     }
 
+    private void dropConnection() throws InterruptedException {
+        // The immediate queue sends on its own thread. If USER were still queued, connect()
+        // would treat it as retrying a connection that never registered and skip the reset.
+        Assertions.assertTrue(this.registrationSent.await(5, TimeUnit.SECONDS));
+        this.alive = false;
+    }
+
     @Test
     public void testReconnectClearsTrackingAndRejoins() throws InterruptedException {
         Sync sync = new Sync();
@@ -144,7 +157,7 @@ public class ReconnectTest {
 
         // Sent, then the connection drops
         this.queued.clear();
-        this.alive = false;
+        this.dropConnection();
         this.client.connect();
         this.sync(sync);
         Assertions.assertTrue(this.client.getChannels().isEmpty());
@@ -164,7 +177,7 @@ public class ReconnectTest {
         this.client.removeIntendedChannel("#secret");
         this.client.addChannel("#secret"); // Key no longer needed
         this.queued.clear();
-        this.alive = false;
+        this.dropConnection();
         this.client.connect();
         this.sync(sync);
         Assertions.assertEquals(List.of("JOIN #meow", "JOIN #secret"), this.queued.stream().filter(line -> line.startsWith("JOIN")).sorted().toList());
