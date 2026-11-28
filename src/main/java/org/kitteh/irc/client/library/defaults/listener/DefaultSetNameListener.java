@@ -63,6 +63,10 @@ public class DefaultSetNameListener extends AbstractDefaultListenerBase {
 
         String newRealName = event.getParameters().getFirst();
 
+        if (this.getClient().getServerInfo().getCaseMapping().areEqualIgnoringCase(user.getNick(), this.getClient().getNick())) {
+            this.getClient().setRealName(newRealName);
+        }
+
         if (optUser.isEmpty()) {
             // Not tracked, e.g. a monitored user (extended-monitor) not in any of our channels
             this.fire(new UserRealnameChangeEvent(this.getClient(), event.getSource(), user, this.copyUntrackedUser(user, null, null, newRealName)));

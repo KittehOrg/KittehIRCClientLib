@@ -32,6 +32,7 @@ import org.kitteh.irc.client.library.command.ChannelModeCommand;
 import org.kitteh.irc.client.library.command.KickCommand;
 import org.kitteh.irc.client.library.command.MonitorCommand;
 import org.kitteh.irc.client.library.command.OperCommand;
+import org.kitteh.irc.client.library.command.SetNameCommand;
 import org.kitteh.irc.client.library.command.TopicCommand;
 import org.kitteh.irc.client.library.command.WallopsCommand;
 import org.kitteh.irc.client.library.command.WhoisCommand;
@@ -143,6 +144,11 @@ public class DefaultClient implements Client.WithManagement {
         }
 
         @Override
+        public @NonNull SetNameCommand setName() {
+            return new SetNameCommand(DefaultClient.this);
+        }
+
+        @Override
         public @NonNull TopicCommand topic(@NonNull Channel channel) {
             Sanity.nullCheck(channel, "Channel");
             Sanity.truthiness(DefaultClient.this == channel.getClient(), "Client mismatch");
@@ -245,7 +251,7 @@ public class DefaultClient implements Client.WithManagement {
     private final ProxyType proxyType;
     private final String serverPassword;
     private final String userString;
-    private final String realName;
+    private volatile String realName;
     private final boolean botModeRequested;
     private final boolean secure;
     private final Path secureKeyCertChain;
@@ -489,6 +495,16 @@ public class DefaultClient implements Client.WithManagement {
     @Override
     public @NonNull String getNick() {
         return this.currentNick;
+    }
+
+    @Override
+    public @NonNull String getRealName() {
+        return this.realName;
+    }
+
+    @Override
+    public void setRealName(@NonNull String realName) {
+        this.realName = realName;
     }
 
     @Override

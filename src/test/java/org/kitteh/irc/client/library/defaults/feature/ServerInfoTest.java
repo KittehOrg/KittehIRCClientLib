@@ -8,6 +8,7 @@ import org.kitteh.irc.client.library.defaults.element.isupport.DefaultISupportCa
 import org.kitteh.irc.client.library.defaults.element.isupport.DefaultISupportChanModes;
 import org.kitteh.irc.client.library.defaults.element.isupport.DefaultISupportChanTypes;
 import org.kitteh.irc.client.library.defaults.element.isupport.DefaultISupportChannelLen;
+import org.kitteh.irc.client.library.defaults.element.isupport.DefaultISupportNameLen;
 import org.kitteh.irc.client.library.defaults.element.isupport.DefaultISupportPrefix;
 import org.kitteh.irc.client.library.defaults.element.isupport.DefaultISupportStatusMsg;
 import org.kitteh.irc.client.library.defaults.element.isupport.DefaultISupportUTF8Mapping;
@@ -70,6 +71,18 @@ public class ServerInfoTest {
 
     /**
      * Tests CHANNELLEN applying to isValidChannel but not isValidChannelFromServer.
+     */
+    @Test
+    public void testRealNameLengthLimit() {
+        final Client client = Mockito.mock(Client.class);
+        final DefaultServerInfo serverInfo = new DefaultServerInfo(client);
+        Assertions.assertEquals(-1, serverInfo.getRealNameLengthLimit());
+        serverInfo.addISupportParameter(new DefaultISupportNameLen(client, DefaultISupportNameLen.NAME, "150"));
+        Assertions.assertEquals(150, serverInfo.getRealNameLengthLimit());
+    }
+
+    /**
+     * Tests channel name length validation.
      */
     @Test
     public void testValidChannelLength() {

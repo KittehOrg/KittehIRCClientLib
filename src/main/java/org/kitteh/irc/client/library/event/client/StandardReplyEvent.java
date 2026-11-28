@@ -66,6 +66,23 @@ public abstract class StandardReplyEvent extends ServerMessageEventBase {
          */
         public static final String _INVALID_UTF8 = "INVALID_UTF8";
 
+        /**
+         * The server rejected a SETNAME because the realname failed
+         * validation, for example by exceeding the length limit.
+         *
+         * @see org.kitteh.irc.client.library.command.SetNameCommand
+         * @see org.kitteh.irc.client.library.feature.ServerInfo#getRealNameLengthLimit()
+         */
+        public static final String SETNAME_INVALID_REALNAME = "INVALID_REALNAME";
+
+        /**
+         * The server rejected a SETNAME for a reason other than validation,
+         * such as rate limiting or a channel ban, given in the description.
+         *
+         * @see org.kitteh.irc.client.library.command.SetNameCommand
+         */
+        public static final String SETNAME_CANNOT_CHANGE_REALNAME = "CANNOT_CHANGE_REALNAME";
+
         private Fails() {
         }
     }

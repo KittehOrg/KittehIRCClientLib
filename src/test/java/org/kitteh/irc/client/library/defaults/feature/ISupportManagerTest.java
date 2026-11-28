@@ -238,6 +238,17 @@ public class ISupportManagerTest {
     }
 
     /**
+     * Tests namelen.
+     */
+    @Test
+    public void namelen() {
+        DefaultISupportManager manager = this.getManager();
+        ISupportParameter param = manager.createParameter(ISupportParameter.NameLen.NAME + "=200");
+        Assertions.assertTrue(ISupportParameter.NameLen.class.isAssignableFrom(param.getClass()));
+        Assertions.assertEquals(200, ((ISupportParameter.NameLen) param).getInteger());
+    }
+
+    /**
      * Tests nicklen.
      */
     @Test

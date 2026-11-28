@@ -59,6 +59,11 @@ See the `CapabilityManager` and `CapabilityRequestCommand` for more details.
     * Not automatically requested.
     * Picked up by `ChannelInviteEvent`.
 * server-time
+* setname
+    * `client.commands().setName()` sends a SETNAME, with or without the capability (without it, the server doesn't confirm).
+    * `UserRealnameChangeEvent` when a user's realname changes. `Client#getRealName()` follows confirmed changes for the client and is used when reconnecting.
+    * Rejections arrive as `FailEvent` with code `INVALID_REALNAME` or `CANNOT_CHANGE_REALNAME` (`StandardReplyEvent.Fails`).
+    * `ServerInfo#getRealNameLengthLimit()` from the `NAMELEN` ISUPPORT token.
 * userhost-in-names
 * UTF8ONLY
     * KICL always sends and receives UTF-8 (invalid input is decoded with U+FFFD), so the token needs no action.

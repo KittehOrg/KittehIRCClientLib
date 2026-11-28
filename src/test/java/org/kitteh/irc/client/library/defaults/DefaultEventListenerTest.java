@@ -38,6 +38,8 @@ import org.kitteh.irc.client.library.event.client.ClientReceiveCommandEvent;
 import org.kitteh.irc.client.library.event.client.ClientReceiveErrorEvent;
 import org.kitteh.irc.client.library.event.client.ClientReceiveMotdEvent;
 import org.kitteh.irc.client.library.event.client.ClientReceiveNumericEvent;
+import org.kitteh.irc.client.library.event.client.FailEvent;
+import org.kitteh.irc.client.library.event.client.StandardReplyEvent;
 import org.kitteh.irc.client.library.event.client.ISupportParameterRemovedEvent;
 import org.kitteh.irc.client.library.event.connection.ClientConnectionClosedEvent;
 import org.kitteh.irc.client.library.event.user.MonitoredNickOnlineEvent;
@@ -220,6 +222,7 @@ public class DefaultEventListenerTest {
     @Test
     public void testUntrackedUserInfoChanges() {
         Mockito.when(this.client.getActorTracker()).thenReturn(this.actorTracker);
+        Mockito.when(this.client.getNick()).thenReturn("Kitteh");
         this.fireLine(":Bob!bob@old.host CHGHOST newbob new.host");
         Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(UserHostnameChangeEvent.class,
                 event -> "old.host".equals(event.getOldUser().getHost()) && "new.host".equals(event.getNewUser().getHost()) && "bob".equals(event.getNewUser().getUserString()))));
@@ -230,6 +233,90 @@ public class DefaultEventListenerTest {
                 event -> event.getOldUser().getRealName().isEmpty() && "Robert Bob".equals(event.getNewUser().getRealName().orElse(null)) && "Bob".equals(event.getNewUser().getNick()))));
         Assertions.assertTrue(this.actorTracker.getTrackedUser("Bob").isEmpty());
         Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
+     * Tests SETNAME for a tracked user in a shared channel.
+     */
+    @Test
+    public void testSetNameTrackedUser() {
+        this.joinSelfWho(false);
+        this.fireLine(":Cat!~cat@cat.test JOIN #meow");
+        Channel before = this.actorTracker.getTrackedChannel("#meow").orElseThrow();
+        this.fireLine(":Cat!~cat@cat.test SETNAME :Cat Person");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(UserRealnameChangeEvent.class,
+                event -> event.getOldUser().getRealName().isEmpty() && "Cat Person".equals(event.getNewUser().getRealName().orElse(null)))));
+        Assertions.assertEquals("Cat Person", this.actorTracker.getTrackedUser("Cat").orElseThrow().getRealName().orElseThrow());
+        Assertions.assertTrue(this.actorTracker.isStale(before));
+        Assertions.assertEquals("Cat Person", this.actorTracker.getTrackedChannel("#meow").orElseThrow().getUser("Cat").orElseThrow().getRealName().orElseThrow());
+        Mockito.verify(this.client, Mockito.never()).setRealName(Mockito.any());
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
+     * Tests SETNAME about the client updating its realname, while tracked
+     * in a channel and the server uses a different nick case.
+     */
+    @Test
+    public void testSetNameSelfTracked() {
+        this.joinSelfWho(false);
+        this.fireLine(":kitteh!kitteh@meow.test SETNAME :New Kitteh");
+        Mockito.verify(this.client, Mockito.times(1)).setRealName("New Kitteh");
+        Assertions.assertEquals("New Kitteh", this.actorTracker.getTrackedUser("Kitteh").orElseThrow().getRealName().orElseThrow());
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(UserRealnameChangeEvent.class,
+                event -> "New Kitteh".equals(event.getNewUser().getRealName().orElse(null)))));
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
+     * Tests SETNAME about the client updating its realname when it isn't
+     * in any channel.
+     */
+    @Test
+    public void testSetNameSelfUntracked() {
+        this.setUpSelf(false);
+        this.fireLine(":Kitteh!kitteh@meow.test SETNAME :New Kitteh");
+        Mockito.verify(this.client, Mockito.times(1)).setRealName("New Kitteh");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(UserRealnameChangeEvent.class,
+                event -> "New Kitteh".equals(event.getNewUser().getRealName().orElse(null)))));
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
+     * Tests the spec's FAIL replies to SETNAME firing FailEvents without
+     * changing the client's realname.
+     */
+    @Test
+    public void testSetNameFail() {
+        this.setUpSelf(true);
+        this.fireLine(":irc.network FAIL SETNAME INVALID_REALNAME :Realname is not valid");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(FailEvent.class,
+                event -> "SETNAME".equals(event.getCommand()) && StandardReplyEvent.Fails.SETNAME_INVALID_REALNAME.equals(event.getCode())
+                        && event.getContext().isEmpty() && "Realname is not valid".equals(event.getDescription()))));
+        this.fireLine(":irc.network FAIL SETNAME CANNOT_CHANGE_REALNAME :Slow down your realname changes");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(FailEvent.class,
+                event -> "SETNAME".equals(event.getCommand()) && StandardReplyEvent.Fails.SETNAME_CANNOT_CHANGE_REALNAME.equals(event.getCode())
+                        && "Slow down your realname changes".equals(event.getDescription()))));
+        Mockito.verify(this.client, Mockito.never()).setRealName(Mockito.any());
+        Assertions.assertTrue(this.actorTracker.getTrackedUser("Kitteh").orElseThrow().getRealName().isEmpty());
+        Mockito.verify(this.eventManager, Mockito.never()).callEvent(Mockito.argThat(this.match(UserRealnameChangeEvent.class)));
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
+     * Tests malformed SETNAME messages.
+     */
+    @Test
+    public void testSetNameInvalid() {
+        this.setUpSelf(false);
+        this.fireLine(":Kitteh!kitteh@meow.test SETNAME");
+        Mockito.verify(this.exceptionListener, Mockito.times(1)).queue(Mockito.argThat(this.exception(KittehServerMessageException.class, "Invalid number of parameters for SETNAME message")));
+        this.fireLine(":Kitteh!kitteh@meow.test SETNAME Two Words");
+        Mockito.verify(this.exceptionListener, Mockito.times(2)).queue(Mockito.argThat(this.exception(KittehServerMessageException.class, "Invalid number of parameters for SETNAME message")));
+        this.fireLine(":irc.network SETNAME :Server Name");
+        Mockito.verify(this.exceptionListener, Mockito.times(1)).queue(Mockito.argThat(this.exception(KittehServerMessageException.class, "Invalid actor for SETNAME message")));
+        Mockito.verify(this.client, Mockito.never()).setRealName(Mockito.any());
+        Mockito.verify(this.eventManager, Mockito.never()).callEvent(Mockito.argThat(this.match(UserRealnameChangeEvent.class)));
     }
 
     /**

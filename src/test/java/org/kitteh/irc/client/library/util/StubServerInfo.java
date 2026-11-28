@@ -91,6 +91,11 @@ class StubServerInfo implements ServerInfo {
     }
 
     @Override
+    public int getRealNameLengthLimit() {
+        return 0;
+    }
+
+    @Override
     public @NonNull List<UserMode> getUserModes() {
         return null;
     }

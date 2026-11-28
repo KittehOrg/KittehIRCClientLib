@@ -352,6 +352,16 @@ public class FakeClient implements Client.WithManagement {
     }
 
     @Override
+    public @NonNull String getRealName() {
+        return null;
+    }
+
+    @Override
+    public void setRealName(@NonNull String realName) {
+
+    }
+
+    @Override
     public void setNick(@NonNull String nick) {
 
     }

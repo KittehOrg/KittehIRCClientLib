@@ -303,6 +303,16 @@ public interface ServerInfo {
     }
 
     /**
+     * Gets the maximum length of realnames.
+     *
+     * @return realname length limit or -1 if unknown
+     */
+    default int getRealNameLengthLimit() {
+        Optional<ISupportParameter.NameLen> optional = this.getISupportParameter(ISupportParameter.NameLen.NAME, ISupportParameter.NameLen.class);
+        return optional.map(ISupportParameter.IntegerParameter::getInteger).orElse(-1);
+    }
+
+    /**
      * Gets the maximum length of nicknames.
      *
      * @return nickname length limit or -1 if unknown

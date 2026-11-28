@@ -32,6 +32,7 @@ import org.kitteh.irc.client.library.command.Command;
 import org.kitteh.irc.client.library.command.KickCommand;
 import org.kitteh.irc.client.library.command.MonitorCommand;
 import org.kitteh.irc.client.library.command.OperCommand;
+import org.kitteh.irc.client.library.command.SetNameCommand;
 import org.kitteh.irc.client.library.command.TopicCommand;
 import org.kitteh.irc.client.library.command.WallopsCommand;
 import org.kitteh.irc.client.library.command.WhoisCommand;
@@ -574,7 +575,7 @@ public interface Client extends ClientLinked {
         /**
          * Sets the realname the client uses.
          * <p>
-         * By default, the realname is Kitteh.
+         * By default, the realname is "KICL &lt;version&gt; - kitteh.org".
          *
          * @param name realname to use
          * @return this builder
@@ -703,6 +704,13 @@ public interface Client extends ClientLinked {
          * @return new oper command
          */
         @NonNull OperCommand oper();
+
+        /**
+         * Provides a new SETNAME command.
+         *
+         * @return new setname command
+         */
+        @NonNull SetNameCommand setName();
 
         /**
          * Provides a new TOPIC command.
@@ -919,6 +927,14 @@ public interface Client extends ClientLinked {
          * @param networkHandler new network handler
          */
         void setNetworkHandler(@NonNull NetworkHandler networkHandler);
+
+        /**
+         * Sets the realname the client knows it has, as confirmed by the
+         * server. Used for future connection registrations.
+         *
+         * @param realName realname
+         */
+        void setRealName(@NonNull String realName);
 
         /**
          * Sets the server address.
@@ -1147,6 +1163,17 @@ public interface Client extends ClientLinked {
      * @return the current nick
      */
     @NonNull String getNick();
+
+    /**
+     * Gets the realname the client registers with. Starts as the value set
+     * by {@link Builder#realName(String)} and is updated when the server
+     * confirms a SETNAME for the client, so later reconnects keep the new
+     * realname.
+     *
+     * @return the realname
+     * @see Commands#setName()
+     */
+    @NonNull String getRealName();
 
     /**
      * Gets information about the server to which the client is currently

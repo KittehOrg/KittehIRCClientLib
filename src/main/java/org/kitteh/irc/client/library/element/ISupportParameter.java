@@ -409,6 +409,16 @@ public interface ISupportParameter extends ClientLinked {
     }
 
     /**
+     * Represents the limit to realname length.
+     */
+    interface NameLen extends IntegerParameter {
+        /**
+         * Parameter name.
+         */
+        String NAME = "NAMELEN";
+    }
+
+    /**
      * Represents the network name.
      */
     interface Network extends ISupportParameter {

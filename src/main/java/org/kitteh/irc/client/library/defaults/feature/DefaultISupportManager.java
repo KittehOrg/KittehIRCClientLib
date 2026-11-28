@@ -64,6 +64,7 @@ public class DefaultISupportManager extends AbstractNameValueProcessor<ISupportP
         this.registerParameter(ISupportParameter.MaxList.NAME, DefaultISupportMaxList::new);
         this.registerParameter(ISupportParameter.MaxTargets.NAME, DefaultISupportMaxTargets::new);
         this.registerParameter(ISupportParameter.Modes.NAME, DefaultISupportModes::new);
+        this.registerParameter(ISupportParameter.NameLen.NAME, DefaultISupportNameLen::new);
         this.registerParameter(ISupportParameter.Network.NAME, DefaultISupportNetwork::new);
         this.registerParameter(ISupportParameter.NickLen.NAME, DefaultISupportNickLen::new);
         this.registerParameter(ISupportParameter.Prefix.NAME, DefaultISupportPrefix::new);
