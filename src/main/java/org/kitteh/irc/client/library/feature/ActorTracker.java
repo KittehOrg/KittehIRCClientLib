@@ -190,6 +190,14 @@ public interface ActorTracker extends Resettable {
     void setUserAway(@NonNull String nick, boolean away);
 
     /**
+     * Sets whether a tracked user is a bot.
+     *
+     * @param nick nick
+     * @param bot true if a bot, false if not
+     */
+    void setUserBot(@NonNull String nick, boolean bot);
+
+    /**
      * Sets OPER information known about a user.
      *
      * @param nick nick

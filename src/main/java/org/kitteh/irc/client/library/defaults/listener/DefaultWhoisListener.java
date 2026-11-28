@@ -147,6 +147,16 @@ public class DefaultWhoisListener extends AbstractDefaultListenerBase {
         this.getWhoisBuilder(event).setAccount(event.getParameters().get(2));
     }
 
+    @NumericFilter(335) // WHOISBOT
+    @Handler(priority = Integer.MAX_VALUE - 1)
+    public void whoisBot(ClientReceiveNumericEvent event) {
+        if (event.getParameters().size() < 2) {
+            this.trackException(event, "WHOIS BOT response too short");
+            return;
+        }
+        this.getWhoisBuilder(event).setBot();
+    }
+
     @NumericFilter(319) // WHOISCHANNELS
     @Handler(priority = Integer.MAX_VALUE - 1)
     public void whoisChannels(ClientReceiveNumericEvent event) {
@@ -179,6 +189,7 @@ public class DefaultWhoisListener extends AbstractDefaultListenerBase {
                 (this.getTracker().getTrackedUser(whois.getNick()).isEmpty())) {
             this.getTracker().trackUser(whois);
         }
+        whois.isBot().ifPresent(bot -> this.getTracker().setUserBot(whois.getNick(), bot));
         this.fire(new WhoisEvent(this.getClient(), whois));
         this.whoisBuilder = null;
     }

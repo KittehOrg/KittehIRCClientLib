@@ -205,7 +205,7 @@ public class AbstractDefaultListenerBase {
         String newHost = (host == null) ? user.getHost() : host;
         return new DefaultUser(this.getClient(), user.getNick() + '!' + newUserString + '@' + newHost, user.getAccount().orElse(null), user.getAwayMessage().orElse(null),
                 user.getNick(), newUserString, newHost, user.isAway(), user.getOperatorInformation().orElse(null),
-                (realName == null) ? user.getRealName().orElse(null) : realName, user.getServer().orElse(null), user.getChannels());
+                (realName == null) ? user.getRealName().orElse(null) : realName, user.getServer().orElse(null), user.getChannels(), user.isBot().orElse(null));
     }
 
     /**

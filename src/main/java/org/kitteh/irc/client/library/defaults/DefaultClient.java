@@ -246,6 +246,7 @@ public class DefaultClient implements Client.WithManagement {
     private final String serverPassword;
     private final String userString;
     private final String realName;
+    private final boolean botModeRequested;
     private final boolean secure;
     private final Path secureKeyCertChain;
     private final Path secureKey;
@@ -281,6 +282,7 @@ public class DefaultClient implements Client.WithManagement {
         this.currentNick = this.requestedNick = this.goalNick = builder.nick;
         this.userString = builder.userString;
         this.realName = builder.realName;
+        this.botModeRequested = builder.bot;
 
         this.defaultMessageMap = (builder.defaultMessageMap == null) ? new SimpleDefaultMessageMap() : builder.defaultMessageMap;
 
@@ -613,6 +615,11 @@ public class DefaultClient implements Client.WithManagement {
     @Override
     public @Nullable TrustManagerFactory getSecureTrustManagerFactory() {
         return this.secureTrustManagerFactory;
+    }
+
+    @Override
+    public boolean isBotModeRequested() {
+        return this.botModeRequested;
     }
 
     @Override

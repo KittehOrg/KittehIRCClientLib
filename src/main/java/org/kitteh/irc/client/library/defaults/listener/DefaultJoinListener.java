@@ -27,6 +27,7 @@ import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.NonNull;
 import org.kitteh.irc.client.library.Client;
 import org.kitteh.irc.client.library.element.Channel;
+import org.kitteh.irc.client.library.element.ServerMessage;
 import org.kitteh.irc.client.library.element.User;
 import org.kitteh.irc.client.library.event.channel.ChannelJoinEvent;
 import org.kitteh.irc.client.library.event.channel.RequestedChannelJoinCompleteEvent;
@@ -69,11 +70,20 @@ public class DefaultJoinListener extends AbstractDefaultListenerBase {
         this.getTracker().trackChannel(channelName);
         Channel channel = this.getTracker().getTrackedChannel(channelName).get();
         this.getTracker().trackChannelUser(channelName, user, new HashSet<>());
+        boolean updated = false;
         if (event.getParameters().size() > 2) {
             String account = event.getParameters().get(1);
             this.getTracker().setUserAccount(user.getNick(), "*".equals(account) ? null : account); // * means not logged in
             this.getTracker().setUserRealName(user.getNick(), event.getParameters().get(2));
-
+            updated = true;
+        }
+        // The bot listener handles the bot tag before this, when a newly joined user isn't tracked yet
+        ServerMessage message = event.getServerMessage();
+        if (message.getTag("bot").isPresent() && message.getTag(CapabilityManager.Defaults.BATCH).isEmpty()) {
+            this.getTracker().setUserBot(user.getNick(), true);
+            updated = true;
+        }
+        if (updated) {
             // We've updated the user, so let's update the snapshot we have.
             Optional<User> u = this.getTracker().getTrackedUser(user.getNick());
             if (u.isPresent()) { // Just in case something goes funny, let's not murder the event and instead just sacrifice some info

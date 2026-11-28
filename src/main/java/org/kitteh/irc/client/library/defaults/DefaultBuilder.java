@@ -355,6 +355,7 @@ public class DefaultBuilder implements Client.Builder {
     String nick = "Kitteh";
     String userString = "Kitteh";
     String realName = "KICL " + Version.getVersion() + " - kitteh.org";
+    boolean bot = false;
 
     // Listeners
     @Nullable Consumer<Exception> exceptionListener = Throwable::printStackTrace;
@@ -409,6 +410,12 @@ public class DefaultBuilder implements Client.Builder {
     @Override
     public @NonNull DefaultBuilder realName(@NonNull String name) {
         this.realName = Sanity.safeMessageCheck(name, "Real name");
+        return this;
+    }
+
+    @Override
+    public @NonNull DefaultBuilder bot(boolean bot) {
+        this.bot = bot;
         return this;
     }
 

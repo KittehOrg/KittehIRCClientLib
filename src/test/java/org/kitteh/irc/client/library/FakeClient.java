@@ -231,6 +231,11 @@ public class FakeClient implements Client.WithManagement {
     }
 
     @Override
+    public boolean isBotModeRequested() {
+        return false;
+    }
+
+    @Override
     public @NonNull HostWithPort getServerAddress() {
         return null;
     }

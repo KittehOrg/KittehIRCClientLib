@@ -24,10 +24,28 @@
 package org.kitteh.irc.client.library.event.helper;
 
 import org.kitteh.irc.client.library.element.Actor;
+import org.kitteh.irc.client.library.element.User;
 
 /**
  * An event involving a message sent by an actor, not to be confused with an
  * event where an actor happens to have a message along with their action.
  */
 public interface ActorMessageEvent<A extends Actor> extends ActorEvent<A>, MessageEvent {
+    /**
+     * Gets if this message is from a bot (IRCv3 bot-mode): the message has
+     * the bot tag, or the actor is a {@link User} known to be a bot.
+     * <p>
+     * The bot tag is only sent to clients with the message-tags capability,
+     * and servers may leave it off some messages, so false means only that
+     * neither source says this is a bot.
+     *
+     * @return true if from a bot
+     * @see User#isBot()
+     */
+    default boolean isFromBot() {
+        if (this.getSource().getTag("bot").isPresent()) {
+            return true;
+        }
+        return (this.getActor() instanceof User user) && user.isBot().orElse(false);
+    }
 }

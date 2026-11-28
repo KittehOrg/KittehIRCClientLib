@@ -47,6 +47,7 @@ import org.kitteh.irc.client.library.defaults.feature.network.NettyNetworkHandle
 import org.kitteh.irc.client.library.defaults.listener.DefaultListeners;
 import org.kitteh.irc.client.library.element.Channel;
 import org.kitteh.irc.client.library.element.ClientLinked;
+import org.kitteh.irc.client.library.element.ISupportParameter;
 import org.kitteh.irc.client.library.element.MessageReceiver;
 import org.kitteh.irc.client.library.element.User;
 import org.kitteh.irc.client.library.element.mode.ModeStatusList;
@@ -582,6 +583,22 @@ public interface Client extends ClientLinked {
         @NonNull Builder realName(@NonNull String name);
 
         /**
+         * Sets whether the client marks itself as a bot (IRCv3 bot-mode).
+         * <p>
+         * When enabled, the client sets the user mode named by the server's
+         * {@link ISupportParameter.Bot BOT} ISUPPORT token after each
+         * connection registers, or when the token is first advertised later.
+         * Servers without the token are left alone.
+         * <p>
+         * By default, this is disabled.
+         *
+         * @param bot true to mark the client as a bot
+         * @return this builder
+         * @see Client#isBot()
+         */
+        @NonNull Builder bot(boolean bot);
+
+        /**
          * Returns bind builder methods.
          *
          * @return bind builder
@@ -838,6 +855,14 @@ public interface Client extends ClientLinked {
          * @return true if the server's certificate must match the hostname
          */
         boolean isSecureHostnameVerification();
+
+        /**
+         * Gets if the client was built to mark itself as a bot.
+         *
+         * @return true if bot mode was requested
+         * @see Builder#bot(boolean)
+         */
+        boolean isBotModeRequested();
 
         /**
          * Gets the server address
@@ -1151,6 +1176,19 @@ public interface Client extends ClientLinked {
      * @return user modes of this client if known
      */
     @NonNull Optional<ModeStatusList<UserMode>> getUserModes();
+
+    /**
+     * Gets if the client is currently marked as a bot, meaning its user
+     * modes include the mode named by the server's {@link
+     * ISupportParameter.Bot BOT} ISUPPORT token.
+     *
+     * @return true if marked as a bot
+     * @see Builder#bot(boolean)
+     */
+    default boolean isBot() {
+        Optional<ISupportParameter.Bot> bot = this.getServerInfo().getISupportParameter(ISupportParameter.Bot.NAME, ISupportParameter.Bot.class);
+        return bot.isPresent() && this.getUserModes().map(modes -> modes.containsMode(bot.get().getMode())).orElse(false);
+    }
 
     /**
      * Checks to see if this client is the same as the given user.

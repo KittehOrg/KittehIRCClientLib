@@ -111,4 +111,14 @@ public interface User extends MessageReceiver, Staleable {
      * @return true if away
      */
     boolean isAway();
+
+    /**
+     * Gets if the user is marked as a bot (IRCv3 bot-mode). Known from the
+     * user's flags in WHO replies or their WHOIS, which require the server
+     * to advertise the {@link ISupportParameter.Bot BOT} ISUPPORT token, or
+     * from the bot message tag on something they sent.
+     *
+     * @return true if a bot, false if known to not be a bot, empty if unknown
+     */
+    @NonNull Optional<Boolean> isBot();
 }

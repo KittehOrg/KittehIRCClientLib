@@ -28,6 +28,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.kitteh.irc.client.library.Client;
 import org.kitteh.irc.client.library.element.Channel;
+import org.kitteh.irc.client.library.element.ISupportParameter;
 import org.kitteh.irc.client.library.element.ServerMessage;
 import org.kitteh.irc.client.library.element.User;
 import org.kitteh.irc.client.library.element.mode.ChannelUserMode;
@@ -171,6 +172,9 @@ public class DefaultWhoListener extends AbstractDefaultListenerBase {
             } else if (user.getOperatorInformation().isEmpty()) { // Don't replace details from WHOIS
                 this.getTracker().setUserOperString(nick, "*");
             }
+            // A WHO reply has all the flags, so the BOT character's absence means not a bot
+            this.getClient().getServerInfo().getISupportParameter(ISupportParameter.Bot.NAME, ISupportParameter.Bot.class)
+                    .ifPresent(bot -> this.getTracker().setUserBot(nick, flags.indexOf(bot.getMode(), 1) >= 0));
             for (char flag : flags.substring(1).toCharArray()) {
                 for (ChannelUserMode mode : channelUserModes) {
                     if (mode.getNickPrefix() == flag) {

@@ -341,6 +341,7 @@ public class DefaultActorTracker implements ActorTracker {
         private String nick;
         private String user;
         private boolean isAway;
+        private @Nullable Boolean isBot;
         private String operString;
         private String realName;
         private String server;
@@ -378,6 +379,13 @@ public class DefaultActorTracker implements ActorTracker {
                 this.awayMessage = null;
             }
             this.markStale();
+        }
+
+        void setBot(boolean isBot) {
+            if (!Boolean.valueOf(isBot).equals(this.isBot)) {
+                this.isBot = isBot;
+                this.markStale();
+            }
         }
 
         void setOperString(@Nullable String operString) {
@@ -431,7 +439,7 @@ public class DefaultActorTracker implements ActorTracker {
                     }
                 }
                 return new DefaultUser(DefaultActorTracker.this.client, this.getName(), this.account,
-                        this.awayMessage, this.nick, this.user, this.host, this.isAway, this.operString, this.realName, this.server, chanSet);
+                        this.awayMessage, this.nick, this.user, this.host, this.isAway, this.operString, this.realName, this.server, chanSet, this.isBot);
             });
         }
 
@@ -636,6 +644,14 @@ public class DefaultActorTracker implements ActorTracker {
         IrcUser u = this.trackedUsers.get(nick);
         if (u != null) {
             u.setAway(away);
+        }
+    }
+
+    @Override
+    public void setUserBot(@NonNull String nick, boolean bot) {
+        IrcUser u = this.trackedUsers.get(nick);
+        if (u != null) {
+            u.setBot(bot);
         }
     }
 

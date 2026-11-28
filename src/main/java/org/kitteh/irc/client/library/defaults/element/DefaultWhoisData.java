@@ -26,6 +26,7 @@ package org.kitteh.irc.client.library.defaults.element;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.kitteh.irc.client.library.Client;
+import org.kitteh.irc.client.library.element.ISupportParameter;
 import org.kitteh.irc.client.library.element.WhoisData;
 import org.kitteh.irc.client.library.util.Sanity;
 import org.kitteh.irc.client.library.util.ToStringer;
@@ -57,6 +58,7 @@ public class DefaultWhoisData implements WhoisData {
         private Long idleTime;
         private Long signOnTime;
         private String awayMessage;
+        private boolean bot;
 
         /**
          * Constructs the builder.
@@ -185,12 +187,25 @@ public class DefaultWhoisData implements WhoisData {
         }
 
         /**
+         * Sets that the user is a bot (RPL_WHOISBOT received).
+         */
+        public void setBot() {
+            this.bot = true;
+        }
+
+        /**
          * Builds a new {@link WhoisData} from the provided information.
+         * <p>
+         * If {@link #setBot()} wasn't called, the user is recorded as not a
+         * bot if the server advertises the {@link ISupportParameter.Bot BOT}
+         * ISUPPORT token, or as unknown if it doesn't.
          *
          * @return new WhoisData
          */
         public @NonNull WhoisData build() {
-            return new DefaultWhoisData(this.client, this.account, this.channels, this.nick, this.userString, this.host, this.realName, this.server, this.serverDescription, this.secure, this.operatorInformation, this.idleTime, this.signOnTime, this.awayMessage);
+            Boolean isBot = this.bot ? Boolean.TRUE :
+                    (this.client.getServerInfo().getISupportParameter(ISupportParameter.Bot.NAME).isPresent() ? Boolean.FALSE : null);
+            return new DefaultWhoisData(this.client, this.account, this.channels, this.nick, this.userString, this.host, this.realName, this.server, this.serverDescription, this.secure, this.operatorInformation, this.idleTime, this.signOnTime, this.awayMessage, isBot);
         }
     }
 
@@ -211,6 +226,7 @@ public class DefaultWhoisData implements WhoisData {
     private final Long signOnTime;
     private final boolean away;
     private final String awayMessage;
+    private final Boolean bot;
 
     /**
      * Creates the default WHOIS data object.
@@ -229,10 +245,11 @@ public class DefaultWhoisData implements WhoisData {
      * @param idleTime how long the user has been idle, if known
      * @param signOnTime when the user signed on, if known
      * @param awayMessage user away message, if known
+     * @param bot true if a bot, false if not, null if unknown
      */
     public DefaultWhoisData(@NonNull Client client, @Nullable String account, @NonNull Set<String> channels, @NonNull String nick, @NonNull String userString,
                             @NonNull String host, @Nullable String realName, @Nullable String server, @Nullable String serverDescription, boolean secureConnection,
-                            @Nullable String operatorInformation, @Nullable Long idleTime, @Nullable Long signOnTime, @Nullable String awayMessage) {
+                            @Nullable String operatorInformation, @Nullable Long idleTime, @Nullable Long signOnTime, @Nullable String awayMessage, @Nullable Boolean bot) {
         this.client = client;
         this.account = account;
         this.channels = Set.copyOf(channels);
@@ -249,6 +266,7 @@ public class DefaultWhoisData implements WhoisData {
         this.signOnTime = signOnTime;
         this.away = awayMessage != null;
         this.awayMessage = awayMessage;
+        this.bot = bot;
         this.creationTime = System.currentTimeMillis();
     }
 
@@ -295,6 +313,11 @@ public class DefaultWhoisData implements WhoisData {
     @Override
     public boolean isAway() {
         return this.away;
+    }
+
+    @Override
+    public @NonNull Optional<Boolean> isBot() {
+        return Optional.ofNullable(this.bot);
     }
 
     @Override
@@ -358,6 +381,7 @@ public class DefaultWhoisData implements WhoisData {
                 .add("idleTime", this.idleTime)
                 .add("signOnTime", this.signOnTime)
                 .add("awayMessage", this.awayMessage)
+                .add("bot", this.bot)
                 .toString();
     }
 }

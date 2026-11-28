@@ -58,6 +58,12 @@ public enum DefaultListeners implements EventListenerSupplier {
      */
     BANLIST(DefaultBanListListener::new),
     /**
+     * Bot mode handling.
+     *
+     * @see DefaultBotListener
+     */
+    BOT(DefaultBotListener::new),
+    /**
      * CAP handling.
      *
      * @see DefaultCapListener

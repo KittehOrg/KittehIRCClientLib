@@ -29,6 +29,8 @@ See the `CapabilityManager` and `CapabilityRequestCommand` for more details.
     * `UserAwayMessageEvent`.
 * batch
 * Bot mode
+    * `Client.Builder#bot(true)` sets the server's `BOT` user mode after each connection registers. `Client#isBot()`.
+    * `User#isBot()` (empty if unknown) from WHO flags, WHOIS (`RPL_WHOISBOT`), and the `bot` message tag.
 * extended-join
     * Information tracked automagically.
 * extended-monitor
