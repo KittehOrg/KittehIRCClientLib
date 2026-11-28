@@ -54,6 +54,38 @@ public abstract class StandardReplyEvent extends ServerMessageEventBase {
         WARN
     }
 
+    /**
+     * Known {@link StandardReplyEvent.Type#FAIL} standard reply codes, prefixed by their command or just an underscore if none/any.
+     */
+    public static final class Fails {
+        /**
+         * The client sent a message that isn't valid UTF-8, to a server advertising UTF8ONLY, and the message was dropped.
+         * Should not receive this because KICL sends UTF-8 only.
+         *
+         * @see org.kitteh.irc.client.library.feature.ServerInfo#isUtf8Only()
+         */
+        public static final String _INVALID_UTF8 = "INVALID_UTF8";
+
+        private Fails() {
+        }
+    }
+
+    /**
+     * Known {@link StandardReplyEvent.Type#WARN} standard reply codes, prefixed by their command or just an underscore if none/any.
+     */
+    public static final class Warns {
+        /**
+         * The client sent a message that isn't valid UTF-8, to a server advertising UTF8ONLY, and the message was modified.
+         * Should not receive this because KICL sends UTF-8 only.
+         *
+         * @see org.kitteh.irc.client.library.feature.ServerInfo#isUtf8Only()
+         */
+        public static final String _INVALID_UTF8 = "INVALID_UTF8";
+
+        private Warns() {
+        }
+    }
+
     private final Type type;
     private final String command;
     private final String code;

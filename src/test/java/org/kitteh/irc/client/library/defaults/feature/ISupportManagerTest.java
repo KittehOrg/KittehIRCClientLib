@@ -306,6 +306,15 @@ public class ISupportManagerTest {
         Assertions.assertTrue(ISupportParameter.WhoX.class.isAssignableFrom(this.getManager().createParameter(ISupportParameter.WhoX.NAME + "=MEOW").getClass()));
     }
 
+    /**
+     * Tests utf8only.
+     */
+    @Test
+    public void utf8Only() {
+        Assertions.assertTrue(ISupportParameter.Utf8Only.class.isAssignableFrom(this.getManager().createParameter(ISupportParameter.Utf8Only.NAME).getClass()));
+        Assertions.assertTrue(ISupportParameter.Utf8Only.class.isAssignableFrom(this.getManager().createParameter(ISupportParameter.Utf8Only.NAME + "=MEOW").getClass()));
+    }
+
     private static class KittenParameter implements ISupportParameter {
         private KittenParameter(boolean meow) {
             if (meow) {

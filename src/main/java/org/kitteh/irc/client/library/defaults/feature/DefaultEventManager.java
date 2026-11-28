@@ -41,6 +41,7 @@ import org.kitteh.irc.client.library.feature.filter.CommandFilter;
 import org.kitteh.irc.client.library.feature.filter.EchoMessage;
 import org.kitteh.irc.client.library.feature.filter.FilterProcessor;
 import org.kitteh.irc.client.library.feature.filter.NumericFilter;
+import org.kitteh.irc.client.library.feature.filter.StandardReplyFilter;
 import org.kitteh.irc.client.library.feature.filter.ToSelfOnly;
 import org.kitteh.irc.client.library.util.Sanity;
 import org.kitteh.irc.client.library.util.ToStringer;
@@ -113,6 +114,7 @@ public class DefaultEventManager implements EventManager {
         this.registerAnnotationFilter(CommandFilter.class, new CommandFilter.Processor());
         this.registerAnnotationFilter(EchoMessage.class, new EchoMessage.Processor());
         this.registerAnnotationFilter(NumericFilter.class, new NumericFilter.Processor());
+        this.registerAnnotationFilter(StandardReplyFilter.class, new StandardReplyFilter.Processor());
         this.registerAnnotationFilter(ToSelfOnly.class, new ToSelfOnly.Processor());
 
         this.registerEventListener(this);

@@ -556,6 +556,20 @@ public interface ISupportParameter extends ClientLinked {
     }
 
     /**
+     * Indicates the server only accepts UTF-8 and may modify or reject other input
+     * (for example with a {@code FAIL PRIVMSG INVALID_UTF8} standard reply).
+     * KICL always encodes and decodes as UTF-8, so this needs no action.
+     *
+     * @see org.kitteh.irc.client.library.feature.ServerInfo#isUtf8Only()
+     */
+    interface Utf8Only extends ISupportParameter {
+        /**
+         * Parameter name.
+         */
+        String NAME = "UTF8ONLY";
+    }
+
+    /**
      * Represents support for WHOX.
      */
     interface WhoX extends ISupportParameter {

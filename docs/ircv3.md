@@ -60,6 +60,10 @@ See the `CapabilityManager` and `CapabilityRequestCommand` for more details.
     * Picked up by `ChannelInviteEvent`.
 * server-time
 * userhost-in-names
+* UTF8ONLY
+    * KICL always sends and receives UTF-8 (invalid input is decoded with U+FFFD), so the token needs no action.
+    * `ServerInfo#isUtf8Only()` reports whether the server advertised it.
+    * Rejections/modifications arrive as `FailEvent`/`WarnEvent` with code `INVALID_UTF8`.
 * STS
     * Supported as either 'sts' or 'draft/sts' capability.
     * `STSPropertiesStorageManager` as default implementation.

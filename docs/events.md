@@ -51,3 +51,14 @@ public void privmsg(ClientReceiveCommandEvent event) {
     System.out.println("We get signal!");
 }
 ```
+
+IRCv3 standard replies (`FAIL`, `WARN`, `NOTE`) fire `FailEvent`, `WarnEvent` and `NoteEvent`.
+`@StandardReplyFilter` narrows them by `type`, `command` and/or `code`; a blank value matches anything.
+
+```java
+@StandardReplyFilter(code = StandardReplyEvent.Fails._INVALID_UTF8)
+@Handler
+public void invalidUtf8(FailEvent event) {
+    System.out.println("Rejected " + event.getCommand() + ": " + event.getDescription());
+}
+```

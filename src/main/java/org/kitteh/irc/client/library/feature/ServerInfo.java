@@ -347,6 +347,17 @@ public interface ServerInfo {
     }
 
     /**
+     * Gets if the server has advertised UTF8ONLY, meaning it only accepts
+     * UTF-8. KICL always sends UTF-8, so this needs no action, but it can
+     * be checked before relaying text from other sources.
+     *
+     * @return true if UTF8ONLY is advertised
+     */
+    default boolean isUtf8Only() {
+        return this.getISupportParameter(ISupportParameter.Utf8Only.NAME).isPresent();
+    }
+
+    /**
      * Gets if a given string is a valid channel name according to the
      * available server information.
      *

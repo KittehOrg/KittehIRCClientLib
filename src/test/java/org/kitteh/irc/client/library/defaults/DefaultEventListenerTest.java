@@ -420,6 +420,24 @@ public class DefaultEventListenerTest {
     }
 
     @Test
+    public void test5ISUPPORTUtf8Only() {
+        DefaultServerInfo realServerInfo = new DefaultServerInfo(this.client);
+        Mockito.when(this.client.getServerInfo()).thenReturn(realServerInfo);
+        Assertions.assertFalse(realServerInfo.isUtf8Only());
+
+        this.fireLine(":irc.network 005 Kitteh CHANTYPES=# NETWORK=Kitteh :are supported by this server");
+        Assertions.assertFalse(realServerInfo.isUtf8Only());
+
+        this.fireLine(":irc.network 005 Kitteh UTF8ONLY WHOX :are supported by this server");
+        Assertions.assertTrue(realServerInfo.isUtf8Only());
+        Assertions.assertInstanceOf(ISupportParameter.Utf8Only.class, realServerInfo.getISupportParameter(ISupportParameter.Utf8Only.NAME).orElseThrow());
+
+        this.fireLine(":irc.network 005 Kitteh -UTF8ONLY :are supported by this server");
+        Assertions.assertFalse(realServerInfo.isUtf8Only());
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    @Test
     public void test5ISUPPORTInvalidNegation() {
         this.fireLine(":irc.network 005 Kitteh -EXCEPTS=1 - INVEX :are supported by this server");
         Mockito.verify(this.serverInfo, Mockito.never()).removeISupportParameter(Mockito.anyString());
