@@ -45,6 +45,10 @@ import java.util.List;
  * reduced to the characters allowed by RFC 2812, if that differs. After
  * registration, or once the attempts are exhausted, a new nick is only sent
  * if set via {@link NickRejectedEvent#setNewNick(String)}.
+ * <p>
+ * 437 is treated as a rejection only when it names the requested nick, as
+ * servers also send it for channels, such as a refused JOIN, or a refused
+ * nick change while banned on a channel.
  */
 public class DefaultNickRejectedListener extends AbstractDefaultListenerBase {
     private static final int MAX_ATTEMPTS = 10;
@@ -79,14 +83,19 @@ public class DefaultNickRejectedListener extends AbstractDefaultListenerBase {
     @NumericFilter(432) // Erroneous nickname
     @NumericFilter(433) // Nick in use
     @NumericFilter(436) // Nick collision
+    @NumericFilter(437) // Nick temporarily unavailable
     @Handler(priority = Integer.MAX_VALUE - 1)
     public void nickInUse(ClientReceiveNumericEvent event) {
         this.updateState();
         String intendedNick = this.getClient().getIntendedNick();
         String requestedNick = this.getClient().getRequestedNick();
+        List<String> parameters = event.getParameters();
+
+        if ((event.getNumeric() == 437) && ((parameters.size() < 2) || !this.isRequestedNick(parameters.get(1), requestedNick))) {
+            return; // About a channel, not the nick
+        }
 
         // Servers that silently truncate long nicks reply with the truncated nick
-        List<String> parameters = event.getParameters();
         if (parameters.size() > 1) {
             String rejectedNick = parameters.get(1);
             if (!rejectedNick.isEmpty() && (rejectedNick.length() < requestedNick.length()) && requestedNick.startsWith(rejectedNick)) {
@@ -132,6 +141,14 @@ public class DefaultNickRejectedListener extends AbstractDefaultListenerBase {
             this.gaveUp = true;
             this.trackException(event, "Nick rejected too many times, no longer retrying");
         }
+    }
+
+    private boolean isRequestedNick(String target, String requestedNick) {
+        if (target.isEmpty() || (target.length() > requestedNick.length())) {
+            return false;
+        }
+        // Allow for servers that silently truncate long nicks
+        return this.getClient().getServerInfo().getCaseMapping().areEqualIgnoringCase(target, requestedNick.substring(0, target.length()));
     }
 
     private void updateState() {

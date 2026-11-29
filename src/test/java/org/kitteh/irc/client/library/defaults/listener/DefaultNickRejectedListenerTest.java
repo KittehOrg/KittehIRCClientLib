@@ -134,6 +134,30 @@ public class DefaultNickRejectedListenerTest {
     }
 
     @Test
+    public void testUnavailable() {
+        this.reject(437);
+        this.listener.nickInUse(this.numeric(437, "*", "kitteh`", "Nick/channel is temporarily unavailable"));
+        Assertions.assertEquals(List.of("Kitteh`", "Kitteh1"), this.sentNicks);
+    }
+
+    @Test
+    public void testUnavailableTruncated() {
+        this.goalNick = this.requestedNick = "LongGoalNick";
+        this.listener.nickInUse(this.numeric(437, "*", "LongGoalN", "Nick/channel is temporarily unavailable"));
+        Assertions.assertEquals(List.of("LongGoal`"), this.sentNicks);
+    }
+
+    @Test
+    public void testUnavailableChannelIgnored() {
+        this.listener.nickInUse(this.numeric(437, "Kitteh", "#meow", "Nick/channel is temporarily unavailable"));
+        this.listener.nickInUse(this.numeric(437, "Kitteh", "Kitty", "Nick/channel is temporarily unavailable"));
+        this.listener.nickInUse(this.numeric(437, "Kitteh"));
+        Assertions.assertTrue(this.sentNicks.isEmpty());
+        Assertions.assertTrue(this.events.isEmpty());
+        Mockito.verifyNoInteractions(this.exceptionListener);
+    }
+
+    @Test
     public void testNoAutomaticRetryAfterWelcome() {
         this.listener.welcome(this.numeric(1, "Kitteh", "Welcome"));
         this.goalNick = this.requestedNick = "ThisNickIsWayTooLong";

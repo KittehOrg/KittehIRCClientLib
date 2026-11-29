@@ -36,10 +36,11 @@ import java.util.Optional;
 /**
  * Default JOIN failure listener, producing events using default classes.
  * <p>
- * 403 and 476 are also sent for commands other than JOIN, so they are only
- * reported for a channel the client intends to be in but is not, and that
- * channel is then removed from the intended channels. Other failures leave
- * the channel intended.
+ * 403, 437, 476 and 477 are also sent for commands other than JOIN, or mean
+ * something else on some servers, so they are only reported for a channel the
+ * client intends to be in but is not. For 403 and 476 that channel is then
+ * removed from the intended channels. Other failures leave the channel
+ * intended.
  *
  * @see ChannelJoinFailureEvent
  */
@@ -55,11 +56,13 @@ public class DefaultJoinFailureListener extends AbstractDefaultListenerBase {
 
     @NumericFilter(403) // No such channel
     @NumericFilter(405) // Too many channels
+    @NumericFilter(437) // Temporarily unavailable
     @NumericFilter(471) // Channel is full
     @NumericFilter(473) // Invite only
     @NumericFilter(474) // Banned
     @NumericFilter(475) // Bad key
     @NumericFilter(476) // Bad channel mask
+    @NumericFilter(477) // Needs registration
     @Handler(priority = Integer.MAX_VALUE - 1)
     public void joinFailure(ClientReceiveNumericEvent event) {
         Optional<ChannelJoinFailureEvent.Reason> reason = ChannelJoinFailureEvent.Reason.getByNumeric(event.getNumeric());
@@ -73,11 +76,18 @@ public class DefaultJoinFailureListener extends AbstractDefaultListenerBase {
         }
         String channelName = parameters.get(1);
         String message = (parameters.size() > 2) ? parameters.get(2) : null;
-        boolean permanent = (reason.get() == ChannelJoinFailureEvent.Reason.NO_SUCH_CHANNEL) || (reason.get() == ChannelJoinFailureEvent.Reason.BAD_CHANNEL_MASK);
+        boolean permanent = switch (reason.get()) {
+            case NO_SUCH_CHANNEL, BAD_CHANNEL_MASK -> true;
+            default -> false;
+        };
+        boolean ambiguous = switch (reason.get()) {
+            case NO_SUCH_CHANNEL, TEMPORARILY_UNAVAILABLE, BAD_CHANNEL_MASK, NEEDS_REGISTRATION -> true;
+            default -> false;
+        };
+        if (ambiguous && (!this.getClient().getIntendedChannels().contains(channelName) || this.getTracker().getTrackedChannel(channelName).isPresent())) {
+            return; // Reply to some other command
+        }
         if (permanent) {
-            if (!this.getClient().getIntendedChannels().contains(channelName) || this.getTracker().getTrackedChannel(channelName).isPresent()) {
-                return; // Reply to some other command
-            }
             this.getClient().removeIntendedChannel(channelName);
         }
         this.fire(new ChannelJoinFailureEvent(this.getClient(), event.getSource(), channelName, reason.get(), message, permanent));

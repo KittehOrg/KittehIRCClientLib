@@ -698,6 +698,45 @@ public class DefaultEventListenerTest {
     }
 
     /**
+     * Tests 437 and 477 for an intended, untracked channel firing an event
+     * and leaving the channel intended.
+     */
+    @Test
+    public void testJoinFailureAmbiguousIntended() {
+        this.setUpSelf(false);
+        this.setUpIntended("#Meow", "#Purr");
+        Mockito.when(this.client.getRequestedNick()).thenReturn("Kitteh");
+        this.fireLine(":irc.network 437 Kitteh #meow :Nick/channel is temporarily unavailable");
+        this.fireLine(":irc.network 477 Kitteh #purr :Cannot join channel (+r) - you need to be logged into your NickServ account");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ChannelJoinFailureEvent.class, event -> "#meow".equals(event.getChannelName()) && (event.getReason() == ChannelJoinFailureEvent.Reason.TEMPORARILY_UNAVAILABLE) && !event.isRemovedFromIntended())));
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ChannelJoinFailureEvent.class, event -> "#purr".equals(event.getChannelName()) && (event.getReason() == ChannelJoinFailureEvent.Reason.NEEDS_REGISTRATION) && !event.isRemovedFromIntended())));
+        Mockito.verify(this.client, Mockito.never()).removeIntendedChannel(Mockito.anyString());
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
+     * Tests 437 and 477 not being treated as JOIN failures when they are
+     * about a nick, a channel that isn't intended, or a channel the client
+     * is already in.
+     */
+    @Test
+    public void testJoinFailureAmbiguousOtherUse() {
+        this.setUpSelf(false);
+        this.setUpIntended("#meow");
+        Mockito.when(this.client.getRequestedNick()).thenReturn("Kitteh");
+        this.fireLine(":irc.network 437 Kitteh Kitty :Nick/channel is temporarily unavailable"); // Nick delay
+        this.fireLine(":irc.network 477 Kitteh Cat :You must be registered to send a direct message to this user");
+        this.fireLine(":irc.network 477 Kitteh #other :You need to be identified to a registered account to message this channel");
+        this.fireLine(":irc.network 437 Kitteh #other :Nick/channel is temporarily unavailable");
+        this.joinSelfDifferentCase();
+        this.fireLine(":irc.network 437 Kitteh #meow :Cannot change nickname while banned on channel");
+        this.fireLine(":irc.network 477 Kitteh #meow :Channel doesn't support modes");
+        Mockito.verify(this.eventManager, Mockito.never()).callEvent(Mockito.any(ChannelJoinFailureEvent.class));
+        Mockito.verify(this.client, Mockito.never()).removeIntendedChannel(Mockito.anyString());
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
      * Tests a too-short JOIN failure numeric being reported.
      */
     @Test

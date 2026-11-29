@@ -37,13 +37,12 @@ import java.util.Optional;
  * The server has refused to let the client join a channel.
  * <p>
  * Fired by the default listener for the numerics a server sends in reply to a failed JOIN.
- * Numerics whose meaning differs between servers, such as 437 and 477, are not reported here and can be handled by
- * listening to {@link org.kitteh.irc.client.library.event.client.ClientReceiveNumericEvent}.
  * <p>
- * For {@link Reason#NO_SUCH_CHANNEL} and {@link Reason#BAD_CHANNEL_MASK}, which servers also send for other commands,
- * this event is only fired for a channel the client intends to be in but is not, and the channel is then removed from
- * {@link Client.WithManagement#getIntendedChannels()}. For the other reasons the channel remains intended, so a later
- * INVITE to it still makes the client join.
+ * For {@link Reason#NO_SUCH_CHANNEL}, {@link Reason#TEMPORARILY_UNAVAILABLE}, {@link Reason#BAD_CHANNEL_MASK} and
+ * {@link Reason#NEEDS_REGISTRATION}, which servers also send for other commands or use with other meanings, this event
+ * is only fired for a channel the client intends to be in but is not. For {@link Reason#NO_SUCH_CHANNEL} and
+ * {@link Reason#BAD_CHANNEL_MASK} the channel is then removed from {@link Client.WithManagement#getIntendedChannels()}.
+ * For the other reasons the channel remains intended, so a later INVITE to it still makes the client join.
  */
 public class ChannelJoinFailureEvent extends ServerMessageEventBase {
     /**
@@ -59,6 +58,16 @@ public class ChannelJoinFailureEvent extends ServerMessageEventBase {
          * server allows.
          */
         TOO_MANY_CHANNELS(405),
+        /**
+         * 437 ERR_UNAVAILRESOURCE: the channel is temporarily unavailable,
+         * for example due to a channel delay, a netsplit, join flood
+         * protection or a rejoin delay after a kick.
+         * <p>
+         * Some servers send 437 for other reasons, such as a refused nick
+         * change, so this is only reported for a channel the client intends
+         * to be in but is not.
+         */
+        TEMPORARILY_UNAVAILABLE(437),
         /**
          * 471 ERR_CHANNELISFULL: the channel's user limit (+l) is reached.
          */
@@ -78,7 +87,16 @@ public class ChannelJoinFailureEvent extends ServerMessageEventBase {
         /**
          * 476 ERR_BADCHANMASK: the channel name is not valid.
          */
-        BAD_CHANNEL_MASK(476);
+        BAD_CHANNEL_MASK(476),
+        /**
+         * 477 ERR_NEEDREGGEDNICK: the channel only allows users identified
+         * to an account, typically set with +r or +R.
+         * <p>
+         * Some servers also send 477 when refusing a message, or use it as
+         * ERR_NOCHANMODES, so this is only reported for a channel the client
+         * intends to be in but is not.
+         */
+        NEEDS_REGISTRATION(477);
 
         private final int numeric;
 
