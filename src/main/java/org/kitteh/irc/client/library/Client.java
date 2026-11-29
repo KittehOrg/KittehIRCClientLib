@@ -1156,6 +1156,18 @@ public interface Client extends ClientLinked {
     @NonNull Optional<User> getUser(@NonNull String nick);
 
     /**
+     * Gets a snapshot of a user the client is tracking, by the Id that
+     * follows them across nick changes.
+     *
+     * @param id user's Id
+     * @return a user snapshot if still tracked by the client
+     * @throws IllegalArgumentException if id is null
+     * @see User#getId()
+     * @see User#getLatest()
+     */
+    @NonNull Optional<User> getUser(User.@NonNull Id id);
+
+    /**
      * Gets the message manager for default messages to reply with
      * when certain messages are being sent. Like a KICK, PART, or
      * QUIT reason.

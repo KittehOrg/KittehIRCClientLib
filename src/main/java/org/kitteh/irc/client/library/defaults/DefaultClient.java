@@ -560,6 +560,11 @@ public class DefaultClient implements Client.WithManagement {
     }
 
     @Override
+    public @NonNull Optional<User> getUser(User.@NonNull Id id) {
+        return this.actorTracker.getTrackedUser(Sanity.nullCheck(id, "Id"));
+    }
+
+    @Override
     public @NonNull Optional<ModeStatusList<UserMode>> getUserModes() {
         return (this.userModes == null) ? Optional.empty() : Optional.of(DefaultModeStatusList.of(this.userModes.values()));
     }

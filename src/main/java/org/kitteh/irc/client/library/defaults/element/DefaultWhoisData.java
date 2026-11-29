@@ -27,6 +27,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.kitteh.irc.client.library.Client;
 import org.kitteh.irc.client.library.element.ISupportParameter;
+import org.kitteh.irc.client.library.element.User;
 import org.kitteh.irc.client.library.element.WhoisData;
 import org.kitteh.irc.client.library.util.CISet;
 import org.kitteh.irc.client.library.util.Sanity;
@@ -60,6 +61,7 @@ public class DefaultWhoisData implements WhoisData {
         private Long signOnTime;
         private String awayMessage;
         private boolean bot;
+        private User.@Nullable Id id;
 
         /**
          * Constructs the builder.
@@ -79,6 +81,15 @@ public class DefaultWhoisData implements WhoisData {
          */
         public @NonNull String getNick() {
             return this.nick;
+        }
+
+        /**
+         * Sets the Id the user is tracked by.
+         *
+         * @param id Id, or null if not tracked
+         */
+        public void setId(User.@Nullable Id id) {
+            this.id = id;
         }
 
         /**
@@ -206,7 +217,7 @@ public class DefaultWhoisData implements WhoisData {
         public @NonNull WhoisData build() {
             Boolean isBot = this.bot ? Boolean.TRUE :
                     (this.client.getServerInfo().getISupportParameter(ISupportParameter.Bot.NAME).isPresent() ? Boolean.FALSE : null);
-            return new DefaultWhoisData(this.client, this.account, this.channels, this.nick, this.userString, this.host, this.realName, this.server, this.serverDescription, this.secure, this.operatorInformation, this.idleTime, this.signOnTime, this.awayMessage, isBot);
+            return new DefaultWhoisData(this.client, this.account, this.channels, this.nick, this.userString, this.host, this.realName, this.server, this.serverDescription, this.secure, this.operatorInformation, this.idleTime, this.signOnTime, this.awayMessage, isBot, this.id);
         }
     }
 
@@ -228,6 +239,7 @@ public class DefaultWhoisData implements WhoisData {
     private final boolean away;
     private final String awayMessage;
     private final Boolean bot;
+    private final User.Id id;
 
     /**
      * Creates the default WHOIS data object.
@@ -247,11 +259,14 @@ public class DefaultWhoisData implements WhoisData {
      * @param signOnTime when the user signed on, if known
      * @param awayMessage user away message, if known
      * @param bot true if a bot, false if not, null if unknown
+     * @param id the Id the user is tracked by, or null if not tracked
      */
     public DefaultWhoisData(@NonNull Client client, @Nullable String account, @NonNull Set<String> channels, @NonNull String nick, @NonNull String userString,
                             @NonNull String host, @Nullable String realName, @Nullable String server, @Nullable String serverDescription, boolean secureConnection,
-                            @Nullable String operatorInformation, @Nullable Long idleTime, @Nullable Long signOnTime, @Nullable String awayMessage, @Nullable Boolean bot) {
+                            @Nullable String operatorInformation, @Nullable Long idleTime, @Nullable Long signOnTime, @Nullable String awayMessage, @Nullable Boolean bot,
+                            User.@Nullable Id id) {
         this.client = client;
+        this.id = id;
         this.account = account;
         CISet channelSet = new CISet(client);
         channelSet.addAll(channels);
@@ -324,6 +339,11 @@ public class DefaultWhoisData implements WhoisData {
     }
 
     @Override
+    public @NonNull Optional<Id> getId() {
+        return Optional.ofNullable(this.id);
+    }
+
+    @Override
     public @NonNull String getMessagingName() {
         return this.nick;
     }
@@ -372,6 +392,7 @@ public class DefaultWhoisData implements WhoisData {
     public @NonNull String toString() {
         return new ToStringer(this)
                 .add("client", this.client)
+                .add("id", this.id)
                 .add("account", this.account)
                 .add("channels", this.channels)
                 .add("name", this.name)

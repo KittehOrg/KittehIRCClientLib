@@ -28,6 +28,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.kitteh.irc.client.library.Client;
 import org.kitteh.irc.client.library.defaults.element.DefaultWhoisData;
+import org.kitteh.irc.client.library.element.User;
 import org.kitteh.irc.client.library.element.WhoisData;
 import org.kitteh.irc.client.library.event.client.ClientReceiveNumericEvent;
 import org.kitteh.irc.client.library.event.user.WhoisEvent;
@@ -184,11 +185,14 @@ public class DefaultWhoisListener extends AbstractDefaultListenerBase {
             this.trackException(event, "WHOIS END response too short");
             return;
         }
-        WhoisData whois = this.getWhoisBuilder(event).build();
-        if (this.getClient().getServerInfo().getCaseMapping().areEqualIgnoringCase(whois.getNick(), this.getClient().getNick()) &&
-                (this.getTracker().getTrackedUser(whois.getNick()).isEmpty())) {
-            this.getTracker().trackUser(whois);
+        DefaultWhoisData.Builder builder = this.getWhoisBuilder(event);
+        String nick = builder.getNick();
+        if (this.getClient().getServerInfo().getCaseMapping().areEqualIgnoringCase(nick, this.getClient().getNick()) &&
+                (this.getTracker().getTrackedUser(nick).isEmpty())) {
+            this.getTracker().trackUser(builder.build());
         }
+        builder.setId(this.getTracker().getTrackedUser(nick).flatMap(User::getId).orElse(null));
+        WhoisData whois = builder.build();
         whois.isBot().ifPresent(bot -> this.getTracker().setUserBot(whois.getNick(), bot));
         this.fire(new WhoisEvent(this.getClient(), whois));
         this.whoisBuilder = null;

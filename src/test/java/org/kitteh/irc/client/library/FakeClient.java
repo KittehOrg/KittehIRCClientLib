@@ -408,6 +408,11 @@ public class FakeClient implements Client.WithManagement {
     }
 
     @Override
+    public @NonNull Optional<User> getUser(User.@NonNull Id id) {
+        return Optional.empty();
+    }
+
+    @Override
     public @NonNull Optional<ModeStatusList<UserMode>> getUserModes() {
         return Optional.empty();
     }

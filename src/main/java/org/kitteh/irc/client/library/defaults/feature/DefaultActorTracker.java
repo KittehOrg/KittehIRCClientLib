@@ -62,6 +62,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -341,9 +343,11 @@ public class DefaultActorTracker implements ActorTracker {
         private String operString;
         private String realName;
         private String server;
+        private final User.@Nullable Id id;
 
-        private IrcUser(@NonNull String mask, @NonNull String nick, @NonNull String user, @NonNull String host) {
+        private IrcUser(User.@Nullable Id id, @NonNull String mask, @NonNull String nick, @NonNull String user, @NonNull String host) {
             super(mask);
+            this.id = id;
             this.nick = nick;
             this.user = user;
             this.host = host;
@@ -434,7 +438,7 @@ public class DefaultActorTracker implements ActorTracker {
                         chanSet.add(channel.getName());
                     }
                 }
-                return new DefaultUser(DefaultActorTracker.this.client, this.getName(), this.account,
+                return new DefaultUser(DefaultActorTracker.this.client, this.id, this.getName(), this.account,
                         this.awayMessage, this.nick, this.user, this.host, this.isAway, this.operString, this.realName, this.server, chanSet, this.isBot);
             });
         }
@@ -466,6 +470,8 @@ public class DefaultActorTracker implements ActorTracker {
 
     private final Map<String, IrcChannel> trackedChannels;
     private final Map<String, IrcUser> trackedUsers;
+    private final Map<User.Id, IrcUser> trackedUsersById = new ConcurrentHashMap<>();
+    private final AtomicLong nextUserId = new AtomicLong();
 
     private volatile @Nullable String lastServerName;
 
@@ -517,7 +523,7 @@ public class DefaultActorTracker implements ActorTracker {
             if (user != null) {
                 return user;
             }
-            return new IrcUser(name, nick, nickMatcher.group(2), nickMatcher.group(3));
+            return new IrcUser(null, name, nick, nickMatcher.group(2), nickMatcher.group(3));
         }
         return null;
     }
@@ -559,6 +565,12 @@ public class DefaultActorTracker implements ActorTracker {
     @Override
     public @NonNull Optional<User> getTrackedUser(@NonNull String nick) {
         IrcUser u = this.trackedUsers.get(nick);
+        return (u == null) ? Optional.empty() : Optional.of(u.snapshot());
+    }
+
+    @Override
+    public @NonNull Optional<User> getTrackedUser(User.@NonNull Id id) {
+        IrcUser u = this.trackedUsersById.get(id);
         return (u == null) ? Optional.empty() : Optional.of(u.snapshot());
     }
 
@@ -725,7 +737,10 @@ public class DefaultActorTracker implements ActorTracker {
     @Override
     public void trackUser(@NonNull User user) {
         if (!this.trackedUsers.containsKey(user.getNick())) {
-            this.trackedUsers.put(user.getNick(), new IrcUser(user.getName(), user.getNick(), user.getUserString(), user.getHost()));
+            User.Id id = new User.Id(this.client, this.nextUserId.incrementAndGet());
+            IrcUser ircUser = new IrcUser(id, user.getName(), user.getNick(), user.getUserString(), user.getHost());
+            this.trackedUsers.put(user.getNick(), ircUser);
+            this.trackedUsersById.put(id, ircUser);
         }
     }
 
@@ -741,7 +756,11 @@ public class DefaultActorTracker implements ActorTracker {
     public void trackUserNickChange(@NonNull String oldNick, @NonNull String newNick) {
         IrcUser user = this.trackedUsers.remove(oldNick);
         user.setNick(newNick);
-        this.trackedUsers.put(newNick, user);
+        IrcUser replaced = this.trackedUsers.put(newNick, user);
+        if ((replaced != null) && (replaced != user)) {
+            // Out of sync with the server, which wouldn't allow a nick in use; the old user is gone
+            this.untrackUser(replaced);
+        }
         this.trackedChannels.values().forEach(channel -> channel.trackUserNick(oldNick, newNick));
     }
 
@@ -763,7 +782,10 @@ public class DefaultActorTracker implements ActorTracker {
 
     @Override
     public void trackUserQuit(@NonNull String nick) {
-        this.trackedUsers.remove(nick);
+        IrcUser removed = this.trackedUsers.remove(nick);
+        if (removed != null) {
+            this.untrackUser(removed);
+        }
         this.trackedChannels.values().forEach(channel -> channel.trackUserPart(nick));
     }
 
@@ -803,6 +825,7 @@ public class DefaultActorTracker implements ActorTracker {
         this.trackedChannels.clear();
         this.trackedUsers.values().forEach(IrcUser::markStale);
         this.trackedUsers.clear();
+        this.trackedUsersById.clear();
     }
 
     /**
@@ -815,9 +838,22 @@ public class DefaultActorTracker implements ActorTracker {
                 && this.trackedChannels.values().stream().noneMatch(channel -> channel.modes.containsKey(nick))) {
             IrcUser removed = this.trackedUsers.remove(nick);
             if (removed != null) {
-                removed.markStale();
+                this.untrackUser(removed);
             }
         }
+    }
+
+    /**
+     * Ends tracking of a user already removed from the nick map, so their
+     * Id no longer finds them.
+     *
+     * @param user user
+     */
+    private void untrackUser(@NonNull IrcUser user) {
+        if (user.id != null) {
+            this.trackedUsersById.remove(user.id);
+        }
+        user.markStale();
     }
 
     private void staleUser(String nick) {

@@ -108,6 +108,15 @@ public interface ActorTracker extends Resettable {
     @NonNull Optional<User> getTrackedUser(@NonNull String nick);
 
     /**
+     * Gets a tracked user by Id.
+     *
+     * @param id user's Id
+     * @return the user if still tracked
+     * @see User#getId()
+     */
+    @NonNull Optional<User> getTrackedUser(User.@NonNull Id id);
+
+    /**
      * Gets if the given staleable object is considered stale by the tracker.
      *
      * @param staleable potentially stale object
@@ -274,7 +283,9 @@ public interface ActorTracker extends Resettable {
     void trackChannelUser(@NonNull String channel, @NonNull User user, @NonNull Set<ChannelUserMode> modes);
 
     /**
-     * Tracks a user.
+     * Tracks a user, giving them a new {@link User.Id} if not already
+     * tracked by nick. The Id follows them through {@link
+     * #trackUserNickChange} and ends when they stop being tracked.
      *
      * @param user user to track
      */

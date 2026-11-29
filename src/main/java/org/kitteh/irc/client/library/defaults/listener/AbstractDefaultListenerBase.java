@@ -203,7 +203,7 @@ public class AbstractDefaultListenerBase {
     protected @NonNull User copyUntrackedUser(@NonNull User user, @Nullable String userString, @Nullable String host, @Nullable String realName) {
         String newUserString = (userString == null) ? user.getUserString() : userString;
         String newHost = (host == null) ? user.getHost() : host;
-        return new DefaultUser(this.getClient(), user.getNick() + '!' + newUserString + '@' + newHost, user.getAccount().orElse(null), user.getAwayMessage().orElse(null),
+        return new DefaultUser(this.getClient(), user.getId().orElse(null), user.getNick() + '!' + newUserString + '@' + newHost, user.getAccount().orElse(null), user.getAwayMessage().orElse(null),
                 user.getNick(), newUserString, newHost, user.isAway().orElse(null), user.getOperatorInformation().orElse(null),
                 (realName == null) ? user.getRealName().orElse(null) : realName, user.getServer().orElse(null), user.getChannels(), user.isBot().orElse(null));
     }

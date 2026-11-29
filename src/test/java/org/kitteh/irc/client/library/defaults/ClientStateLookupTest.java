@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.kitteh.irc.client.library.Client;
+import org.kitteh.irc.client.library.FakeClient;
 import org.kitteh.irc.client.library.element.Channel;
 import org.kitteh.irc.client.library.element.User;
 import org.kitteh.irc.client.library.element.mode.ChannelMode;
@@ -40,6 +41,11 @@ public class ClientStateLookupTest {
         User cat = this.client.getUser("CAT").orElseThrow();
         Assertions.assertEquals("Cat", cat.getNick());
         Assertions.assertTrue(this.client.getUser("Dog").isEmpty());
+        Assertions.assertEquals("Cat", this.client.getUser(cat.getId().orElseThrow()).orElseThrow().getNick());
+        // First user this client tracked: equal by value for the same client only
+        Assertions.assertEquals(new User.Id(this.client, 1), cat.getId().orElseThrow());
+        Assertions.assertEquals(new User.Id(this.client, 1).hashCode(), cat.getId().orElseThrow().hashCode());
+        Assertions.assertNotEquals(new User.Id(new FakeClient(), 1), cat.getId().orElseThrow());
 
         this.tracker.setUserAccount("Cat", "cat");
         Assertions.assertTrue(cat.isStale());

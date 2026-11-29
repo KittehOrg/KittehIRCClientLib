@@ -27,6 +27,7 @@ import org.jspecify.annotations.NonNull;
 import org.kitteh.irc.client.library.Client;
 import org.kitteh.irc.client.library.feature.CapabilityManager;
 import org.kitteh.irc.client.library.feature.ServerInfo;
+import org.kitteh.irc.client.library.util.Sanity;
 
 import java.util.Optional;
 import java.util.Set;
@@ -35,6 +36,50 @@ import java.util.Set;
  * Represents an IRC user.
  */
 public interface User extends MessageReceiver, Staleable {
+    /**
+     * Identifies a user across nick changes for as long as the client
+     * tracks them: from when they're first seen sharing a channel with the
+     * client until they share no channels, quit, or the client reconnects. The
+     * same user tracked again later gets a new Id, and a user who takes
+     * the old nick of a tracked user gets a different one.
+     * <p>
+     * Ids are compared by value and the client they came from, so they can
+     * be used as map keys but have no consistency across sessions.
+     *
+     * @see #getId()
+     * @see Client#getUser(Id)
+     */
+    final class Id {
+        private final Client client;
+        private final long value;
+
+        /**
+         * Constructs an Id.
+         *
+         * @param client client tracking the user
+         * @param value value unique among the client's Ids
+         */
+        public Id(@NonNull Client client, long value) {
+            this.client = Sanity.nullCheck(client, "Client");
+            this.value = value;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return (o instanceof Id id) && (id.client == this.client) && (id.value == this.value);
+        }
+
+        @Override
+        public int hashCode() {
+            return (Long.hashCode(this.value) * 31) + System.identityHashCode(this.client);
+        }
+
+        @Override
+        public @NonNull String toString() {
+            return "User.Id[" + this.value + ']';
+        }
+    }
+
     /**
      * Gets the Services account this user is signed into. Only fully
      * functional if the server supports the capabilities account-notify,
@@ -109,14 +154,27 @@ public interface User extends MessageReceiver, Staleable {
     @NonNull String getUserString();
 
     /**
-     * Gets the latest snapshot of this user, looked up by nick.
+     * Gets the Id the client tracks this user by, which persists
+     * across nick changes.
      *
-     * @return an updated snapshot if a user with this nick is currently
-     * tracked by the client
+     * @return the Id, or empty if the user wasn't tracked when this
+     * snapshot was created
+     * @see Id
+     */
+    @NonNull Optional<Id> getId();
+
+    /**
+     * Gets the latest snapshot of this user, following nick changes. This
+     * looks up by {@link #getId() Id}, never by nick, so it doesn't return
+     * someone else who has since taken this user's nick.
+     *
+     * @return an updated snapshot if this user is still tracked by the
+     * client, empty if not, and empty if this snapshot has no Id
+     * @see Client#getUser(Id)
      * @see Client#getUser(String)
      */
     default @NonNull Optional<User> getLatest() {
-        return this.getClient().getUser(this.getNick());
+        return this.getId().flatMap(this.getClient()::getUser);
     }
 
     /**

@@ -42,6 +42,7 @@ public class DefaultUser extends DefaultStaleable implements User {
     private final String awayMessage;
     private final Set<String> channels;
     private final String host;
+    private final User.Id id;
     private final Boolean isAway;
     private final Boolean isBot;
     private final String nick;
@@ -54,6 +55,7 @@ public class DefaultUser extends DefaultStaleable implements User {
      * Constructs the object.
      *
      * @param client client from which this came
+     * @param id the Id the user is tracked by, or null if not tracked
      * @param name full mask name
      * @param account account, if known
      * @param awayMessage away message, if known
@@ -68,10 +70,11 @@ public class DefaultUser extends DefaultStaleable implements User {
      * such as {@link CISet}
      * @param isBot true if a bot, false if not, null if unknown
      */
-    public DefaultUser(Client.@NonNull WithManagement client, @NonNull String name, @Nullable String account, @Nullable String awayMessage,
+    public DefaultUser(Client.@NonNull WithManagement client, User.@Nullable Id id, @NonNull String name, @Nullable String account, @Nullable String awayMessage,
                        @NonNull String nick, @NonNull String user, @NonNull String host, @Nullable Boolean isAway,
                        @Nullable String operString, @Nullable String realName, @Nullable String server, @NonNull Set<String> channels, @Nullable Boolean isBot) {
         super(client, name);
+        this.id = id;
         this.account = account;
         this.awayMessage = awayMessage;
         this.nick = nick;
@@ -108,6 +111,11 @@ public class DefaultUser extends DefaultStaleable implements User {
     @Override
     public @NonNull String getHost() {
         return this.host;
+    }
+
+    @Override
+    public @NonNull Optional<Id> getId() {
+        return Optional.ofNullable(this.id);
     }
 
     @Override
@@ -157,6 +165,6 @@ public class DefaultUser extends DefaultStaleable implements User {
 
     @Override
     public @NonNull String toString() {
-        return new ToStringer(this).add("client", this.getClient()).add("nick", this.nick).add("user", this.user).add("host", this.host).add("channels", this.channels.size()).toString();
+        return new ToStringer(this).add("client", this.getClient()).add("id", this.id).add("nick", this.nick).add("user", this.user).add("host", this.host).add("channels", this.channels.size()).toString();
     }
 }

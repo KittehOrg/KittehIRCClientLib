@@ -53,6 +53,7 @@ import org.kitteh.irc.client.library.event.user.WallopsEvent;
 import org.kitteh.irc.client.library.exception.KittehServerMessageException;
 import org.kitteh.irc.client.library.feature.ActorTracker;
 import org.kitteh.irc.client.library.event.capabilities.CapabilitiesRejectedEvent;
+import org.kitteh.irc.client.library.event.user.WhoisEvent;
 import org.kitteh.irc.client.library.feature.CapabilityManager;
 import org.kitteh.irc.client.library.feature.CaseMapping;
 import org.kitteh.irc.client.library.util.CISet;
@@ -1935,5 +1936,99 @@ public class DefaultEventListenerTest {
         Channel parted = this.actorTracker.getChannel("#meow").orElseThrow();
         Assertions.assertFalse(parted.isJoined());
         Assertions.assertTrue(parted.getMembers().isEmpty());
+    }
+
+    private void stubGetUserById() {
+        Mockito.when(this.client.getUser(Mockito.any(User.Id.class))).thenAnswer(invocation -> this.actorTracker.getTrackedUser(invocation.<User.Id>getArgument(0)));
+    }
+
+    /**
+     * Tests a user's Id staying the same across a nick change, and
+     * getLatest following it rather than the old nick's new owner.
+     */
+    @Test
+    public void testUserIdFollowsNickChange() {
+        this.stubGetUserById();
+        this.joinSelfWho(false);
+        this.fireLine(":Cat!~cat@cat.test JOIN #meow");
+        this.fireLine(":Dog!~dog@dog.test JOIN #meow");
+        User cat = this.actorTracker.getTrackedUser("Cat").orElseThrow();
+        User.Id catId = cat.getId().orElseThrow();
+        User.Id dogId = this.actorTracker.getTrackedUser("Dog").orElseThrow().getId().orElseThrow();
+        Assertions.assertNotEquals(catId, dogId);
+
+        this.fireLine(":Cat!~cat@cat.test NICK Tiger");
+        Assertions.assertEquals(catId, this.actorTracker.getTrackedUser("Tiger").orElseThrow().getId().orElseThrow());
+        Mockito.verify(this.eventManager).callEvent(Mockito.argThat(this.match(UserNickChangeEvent.class,
+                e -> e.getOldUser().getId().equals(Optional.of(catId)) && e.getNewUser().getId().equals(Optional.of(catId)))));
+        Assertions.assertEquals("Tiger", cat.getLatest().orElseThrow().getNick());
+
+        this.fireLine(":Dog!~dog@dog.test NICK Cat");
+        Assertions.assertEquals(dogId, this.actorTracker.getTrackedUser("Cat").orElseThrow().getId().orElseThrow());
+        Assertions.assertEquals("Tiger", cat.getLatest().orElseThrow().getNick());
+        Assertions.assertEquals("Tiger", this.actorTracker.getTrackedUser(catId).orElseThrow().getNick());
+        Assertions.assertTrue(this.actorTracker.getChannel("#meow").orElseThrow().getMember("Tiger").orElseThrow().getUser().orElseThrow().getId().equals(Optional.of(catId)));
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
+     * Tests a user's Id ending when they stop being tracked, and their
+     * return getting a new one.
+     */
+    @Test
+    public void testUserIdEndsWhenUntracked() {
+        this.stubGetUserById();
+        this.joinSelfWho(false);
+        this.fireLine(":Cat!~cat@cat.test JOIN #meow");
+        User cat = this.actorTracker.getTrackedUser("Cat").orElseThrow();
+        User.Id catId = cat.getId().orElseThrow();
+        this.fireLine(":Cat!~cat@cat.test PART #meow");
+        Assertions.assertTrue(this.actorTracker.getTrackedUser(catId).isEmpty());
+        Assertions.assertTrue(cat.getLatest().isEmpty());
+
+        this.fireLine(":Cat!~cat@cat.test JOIN #meow");
+        User.Id rejoined = this.actorTracker.getTrackedUser("Cat").orElseThrow().getId().orElseThrow();
+        Assertions.assertNotEquals(catId, rejoined);
+        Assertions.assertTrue(cat.getLatest().isEmpty());
+
+        this.fireLine(":Cat!~cat@cat.test QUIT :bye");
+        Assertions.assertTrue(this.actorTracker.getTrackedUser(rejoined).isEmpty());
+
+        this.fireLine(":Dog!~dog@dog.test JOIN #meow");
+        User.Id dogId = this.actorTracker.getTrackedUser("Dog").orElseThrow().getId().orElseThrow();
+        User.Id selfId = this.actorTracker.getTrackedUser("Kitteh").orElseThrow().getId().orElseThrow();
+        this.actorTracker.reset();
+        Assertions.assertTrue(this.actorTracker.getTrackedUser(dogId).isEmpty());
+        Assertions.assertTrue(this.actorTracker.getTrackedUser(selfId).isEmpty());
+    }
+
+    /**
+     * Tests users that aren't tracked having no Id.
+     */
+    @Test
+    public void testUntrackedUserHasNoId() {
+        this.joinSelfWho(false);
+        User fish = (User) this.actorTracker.getActor("Fish!~fish@fish.test");
+        Assertions.assertTrue(fish.getId().isEmpty());
+        Assertions.assertTrue(fish.getLatest().isEmpty());
+    }
+
+    /**
+     * Tests WHOIS data carrying the Id of a tracked user only.
+     */
+    @Test
+    public void testWhoisUserId() {
+        this.joinSelfWho(false);
+        this.fireLine(":Cat!~cat@cat.test JOIN #meow");
+        User.Id catId = this.actorTracker.getTrackedUser("Cat").orElseThrow().getId().orElseThrow();
+        this.fireLine(":irc.network 311 Kitteh Cat ~cat cat.test * :Cat Person");
+        this.fireLine(":irc.network 318 Kitteh Cat :End of /WHOIS list.");
+        this.fireLine(":irc.network 311 Kitteh Fish ~fish fish.test * :Fish Person");
+        this.fireLine(":irc.network 318 Kitteh Fish :End of /WHOIS list.");
+        Mockito.verify(this.eventManager).callEvent(Mockito.argThat(this.match(WhoisEvent.class,
+                e -> e.getWhoisData().getNick().equals("Cat") && e.getWhoisData().getId().equals(Optional.of(catId)))));
+        Mockito.verify(this.eventManager).callEvent(Mockito.argThat(this.match(WhoisEvent.class,
+                e -> e.getWhoisData().getNick().equals("Fish") && e.getWhoisData().getId().isEmpty())));
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
     }
 }
