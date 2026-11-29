@@ -19,6 +19,7 @@ import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Optional;
 import java.util.Queue;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -26,7 +27,8 @@ import java.util.function.Consumer;
 
 /**
  * Tests the state left after reconnecting: old channels and users are
- * forgotten, and intended channels are joined again.
+ * forgotten, and intended channels are joined again unless auto-join is
+ * disabled.
  */
 public class ReconnectTest {
     private Client.WithManagement client;
@@ -181,5 +183,68 @@ public class ReconnectTest {
         this.client.connect();
         this.sync(sync);
         Assertions.assertEquals(List.of("JOIN #meow", "JOIN #secret"), this.queued.stream().filter(line -> line.startsWith("JOIN")).sorted().toList());
+    }
+
+    private List<String> queuedJoins() {
+        return this.queued.stream().filter(line -> line.startsWith("JOIN")).sorted().toList();
+    }
+
+    @Test
+    public void testAutoJoinBuilder() {
+        Assertions.assertTrue(this.client.isAutoJoinChannels());
+        Client client = Client.builder().autoJoinChannels(false).build();
+        try {
+            Assertions.assertFalse(client.isAutoJoinChannels());
+        } finally {
+            client.shutdown();
+        }
+    }
+
+    @Test
+    public void testAutoJoinDisabled() throws InterruptedException {
+        Sync sync = new Sync();
+        this.client.getEventManager().registerEventListener(sync);
+        this.client.setAutoJoinChannels(false);
+        Assertions.assertFalse(this.client.isAutoJoinChannels());
+        this.client.addChannel("#meow");
+        this.client.addKeyProtectedChannel("#secret", "purr");
+        this.client.connect();
+        this.client.processLine(":fake.srv 001 Kitteh :Welcome");
+        this.sync(sync);
+        // Nothing joined before registration, by addChannel or the reset
+        Assertions.assertEquals(List.of(), this.queuedJoins());
+        Assertions.assertEquals(Set.of("#meow", "#secret"), this.client.getIntendedChannels());
+
+        // Joined on request, without duplicates
+        this.client.joinIntendedChannels();
+        this.client.joinIntendedChannels();
+        Assertions.assertEquals(List.of("JOIN #meow", "JOIN #secret purr"), this.queuedJoins());
+
+        // Once registration completes, added channels are joined immediately
+        this.client.processLine(":fake.srv 004 Kitteh fake.srv fakeircd-1.0 io ov");
+        this.sync(sync);
+        this.client.addChannel("#purr");
+        Assertions.assertEquals(List.of("JOIN #meow", "JOIN #purr", "JOIN #secret purr"), this.queuedJoins());
+
+        // Channels the client is already in are skipped
+        this.client.processLine(":Kitteh!kitteh@meow.test JOIN #meow");
+        this.sync(sync);
+        this.queued.clear();
+        this.client.joinIntendedChannels();
+        Assertions.assertEquals(List.of("JOIN #purr", "JOIN #secret purr"), this.queuedJoins());
+
+        // Not rejoined after reconnecting
+        this.queued.clear();
+        this.dropConnection();
+        this.client.connect();
+        this.sync(sync);
+        Assertions.assertEquals(List.of(), this.queuedJoins());
+
+        // Re-enabled, the next reconnect rejoins
+        this.client.setAutoJoinChannels(true);
+        this.dropConnection();
+        this.client.connect();
+        this.sync(sync);
+        Assertions.assertEquals(List.of("JOIN #meow", "JOIN #purr", "JOIN #secret purr"), this.queuedJoins());
     }
 }

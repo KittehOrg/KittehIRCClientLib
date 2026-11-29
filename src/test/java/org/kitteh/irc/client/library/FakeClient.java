@@ -231,6 +231,21 @@ public class FakeClient implements Client.WithManagement {
     }
 
     @Override
+    public boolean isAutoJoinChannels() {
+        return true;
+    }
+
+    @Override
+    public void setAutoJoinChannels(boolean autoJoin) {
+
+    }
+
+    @Override
+    public void joinIntendedChannels() {
+
+    }
+
+    @Override
     public boolean isBotModeRequested() {
         return false;
     }

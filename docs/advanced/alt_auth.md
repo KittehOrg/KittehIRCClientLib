@@ -32,3 +32,38 @@ To use the GameServ protocol with KICL:
 ```java
 client.getAuthManager().addProtocol(new GameSurge(client, "accountname", "password"));
 ```
+
+### Joining channels after identifying
+
+These protocols send their login message as soon as the server has accepted the connection, before any channels are
+joined. The service still handles it separately from the server, and so automated channel joins usually reach the server
+before the login has taken effect. If a channel requires being identified (for example, `+r` channels or account-based
+invite exemptions), [SASL](sasl.md) is the better option, since the server completes it before the connection registers.
+
+Without SASL, turn off automatic channel joining and then join once the server confirms the login:
+
+```java
+Client client = Client.builder().nick("KittehBot").autoJoinChannels(false).build();
+client.getAuthManager().addProtocol(NickServ.builder(client).account("accountname").password("password").build());
+client.getEventManager().registerEventListener(new Object() {
+    @Handler
+    public void loggedIn(ClientAccountChangeEvent event) {
+        if (event.getAccount().isPresent()) {
+            event.getClient().joinIntendedChannels();
+        }
+    }
+
+    @Handler
+    public void connected(ClientNegotiationCompleteEvent event) {
+        // In case no login confirmation arrives (scheduler is your own ScheduledExecutorService).
+        // Joining twice is harmless.
+        scheduler.schedule(() -> event.getClient().joinIntendedChannels(), 10, TimeUnit.SECONDS);
+    }
+});
+client.addChannel("#kicl");
+client.connect();
+```
+
+With automatic joining off, channels added before the connection registers, and all channels after a reconnect, wait
+for `Client#joinIntendedChannels()` to be called. Channels added after registration are joined right away.
+`ClientAccountChangeEvent` relies on the server sending `RPL_LOGGEDIN` (900), which most networks do.

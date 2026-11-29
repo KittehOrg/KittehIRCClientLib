@@ -241,7 +241,7 @@ public class DefaultClient implements Client.WithManagement {
     private MessageSendingQueue messageSendingScheduled;
     private final Object messageSendingLock = new Object();
     private final Object connectLock = new Object();
-    private boolean isSending = false;
+    private volatile boolean isSending = false;
     private String lastSentUser;
 
     private final String name;
@@ -253,6 +253,7 @@ public class DefaultClient implements Client.WithManagement {
     private final String userString;
     private volatile String realName;
     private final boolean botModeRequested;
+    private volatile boolean autoJoinChannels;
     private final boolean secure;
     private final Path secureKeyCertChain;
     private final Path secureKey;
@@ -289,6 +290,7 @@ public class DefaultClient implements Client.WithManagement {
         this.userString = builder.userString;
         this.realName = builder.realName;
         this.botModeRequested = builder.bot;
+        this.autoJoinChannels = builder.autoJoinChannels;
 
         this.defaultMessageMap = (builder.defaultMessageMap == null) ? new SimpleDefaultMessageMap() : builder.defaultMessageMap;
 
@@ -357,7 +359,7 @@ public class DefaultClient implements Client.WithManagement {
         for (String channelName : channels) {
             this.channelsIntended.add(channelName);
             this.channelKeys.remove(channelName);
-            this.sendRawLine(this.getJoinLine(channelName));
+            this.queueJoin(channelName);
         }
     }
 
@@ -368,7 +370,7 @@ public class DefaultClient implements Client.WithManagement {
         Sanity.truthiness(this.serverInfo.isValidChannel(channel), "Invalid channel name " + channel);
         this.channelsIntended.add(channel);
         this.channelKeys.put(channel, key);
-        this.sendRawLine(this.getJoinLine(channel));
+        this.queueJoin(channel);
     }
 
     @SuppressWarnings({"unchecked", "varargs"})
@@ -389,7 +391,35 @@ public class DefaultClient implements Client.WithManagement {
             } else {
                 this.channelKeys.put(channelName, channelAndKey.getRight());
             }
-            this.sendRawLine(this.getJoinLine(channelName));
+            this.queueJoin(channelName);
+        }
+    }
+
+    // With auto-join disabled, channels added before registration completes wait for joinIntendedChannels
+    private void queueJoin(@NonNull String channel) {
+        synchronized (this.messageSendingLock) {
+            if (this.autoJoinChannels || this.isSending) {
+                this.sendRawLine(this.getJoinLine(channel));
+            }
+        }
+    }
+
+    @Override
+    public boolean isAutoJoinChannels() {
+        return this.autoJoinChannels;
+    }
+
+    @Override
+    public void setAutoJoinChannels(boolean autoJoin) {
+        this.autoJoinChannels = autoJoin;
+    }
+
+    @Override
+    public void joinIntendedChannels() {
+        for (String channel : this.channelsIntended) {
+            if (this.actorTracker.getTrackedChannel(channel).isEmpty()) {
+                this.sendRawLineAvoidingDuplication(this.getJoinLine(channel));
+            }
         }
     }
 
@@ -965,8 +995,8 @@ public class DefaultClient implements Client.WithManagement {
 
     @Override
     public void pauseMessageSending() {
-        this.isSending = false;
         synchronized (this.messageSendingLock) {
+            this.isSending = false;
             this.messageSendingImmediate.pause();
             this.messageSendingScheduled.pause();
         }
@@ -1000,9 +1030,9 @@ public class DefaultClient implements Client.WithManagement {
 
     @Override
     public void startSending() {
-        this.isSending = true;
         this.connection.startPing();
         synchronized (this.messageSendingLock) {
+            this.isSending = true;
             this.messageSendingScheduled.beginSending(this.messageSendingImmediate::queue);
         }
     }
@@ -1045,8 +1075,8 @@ public class DefaultClient implements Client.WithManagement {
         this.serverInfo = this.serverInfoSupplier.apply(this);
         // (Re)join intended channels once registered. On the first connection these are usually
         // already queued by addChannel, so this only adds ones that aren't.
-        for (String channel : this.channelsIntended) {
-            this.sendRawLineAvoidingDuplication(this.getJoinLine(channel));
+        if (this.autoJoinChannels) {
+            this.joinIntendedChannels();
         }
     }
 

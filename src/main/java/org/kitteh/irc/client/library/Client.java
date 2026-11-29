@@ -600,6 +600,24 @@ public interface Client extends ClientLinked {
         @NonNull Builder bot(boolean bot);
 
         /**
+         * Sets whether the client joins its channels on its own.
+         * <p>
+         * When enabled, channels added before connecting are joined once the connection registers,
+         * and channels are automatically re-joined again after reconnecting. When disabled,
+         * channels added after the connection has registered are joined immediately, but otherwise
+         * nothing is joined until {@link Client#joinIntendedChannels()} is called. This allows, for
+         * example, waiting until the client is identified with services before joining.
+         * Note that joins already queued when a connection is lost are still sent after reconnecting.
+         * <p>
+         * By default, this is enabled.
+         *
+         * @param autoJoin true to join channels automatically
+         * @return this builder
+         * @see Client#setAutoJoinChannels(boolean)
+         */
+        @NonNull Builder autoJoinChannels(boolean autoJoin);
+
+        /**
          * Returns bind builder methods.
          *
          * @return bind builder
@@ -982,8 +1000,10 @@ public interface Client extends ClientLinked {
     /**
      * Adds channels to this client.
      * <p>
-     * Joins the channels if already connected, and joins them again after
-     * reconnecting.
+     * Joins the channels if already connected. Otherwise, and after
+     * reconnecting, they are joined once the connection registers if
+     * {@link #isAutoJoinChannels() auto-join} is enabled, or when {@link
+     * #joinIntendedChannels()} is called.
      *
      * @param channels channel(s) to add
      * @throws IllegalArgumentException if null or invalid
@@ -995,8 +1015,9 @@ public interface Client extends ClientLinked {
     /**
      * Adds a key-protected channel to this client.
      * <p>
-     * Joins the channel if already connected, and joins it again with the
-     * same key after reconnecting.
+     * Joins the channel if already connected. Otherwise, and after
+     * reconnecting, it is joined with the same key as described in {@link
+     * #addChannel(String...)}.
      *
      * @param channel channel to add
      * @param key channel key
@@ -1007,14 +1028,47 @@ public interface Client extends ClientLinked {
     /**
      * Adds key-protected channels to this client.
      * <p>
-     * Joins the channels if already connected, and joins them again with the
-     * same keys after reconnecting.
+     * Joins the channels if already connected. Otherwise, and after
+     * reconnecting, they are joined with the same keys as described in
+     * {@link #addChannel(String...)}.
      *
      * @param channelsAndKeys pairs of channel, key
      * @throws IllegalArgumentException if null or invalid
      */
     @SuppressWarnings({"unchecked", "varargs"})
     void addKeyProtectedChannel(@NonNull Pair<String, String>... channelsAndKeys);
+
+    /**
+     * Gets if the client joins its channels on its own after connecting.
+     *
+     * @return true if channels are joined automatically
+     * @see Builder#autoJoinChannels(boolean)
+     */
+    boolean isAutoJoinChannels();
+
+    /**
+     * Sets whether the client joins its channels on its own after
+     * connecting. Takes effect from the next connection or reconnection,
+     * and for channels added from now on.
+     *
+     * @param autoJoin true to join channels automatically
+     * @see Builder#autoJoinChannels(boolean)
+     */
+    void setAutoJoinChannels(boolean autoJoin);
+
+    /**
+     * Joins all channels added to this client (and not since removed), with
+     * their known keys, skipping channels the client is already in or already
+     * queued to join. If not yet connected, the joins are sent once the
+     * connection registers.
+     * <p>
+     * Intended for use with {@link #setAutoJoinChannels(boolean) auto-join}
+     * disabled, for example from a listener that waits until the client is
+     * identified with services.
+     *
+     * @see #addChannel(String...)
+     */
+    void joinIntendedChannels();
 
     /**
      * Provides access to {@link Command}s.

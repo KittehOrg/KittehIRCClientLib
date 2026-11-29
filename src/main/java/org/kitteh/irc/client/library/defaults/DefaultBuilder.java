@@ -356,6 +356,7 @@ public class DefaultBuilder implements Client.Builder {
     String userString = "Kitteh";
     String realName = "KICL " + Version.getVersion() + " - kitteh.org";
     boolean bot = false;
+    boolean autoJoinChannels = true;
 
     // Listeners
     @Nullable Consumer<Exception> exceptionListener = Throwable::printStackTrace;
@@ -416,6 +417,12 @@ public class DefaultBuilder implements Client.Builder {
     @Override
     public @NonNull DefaultBuilder bot(boolean bot) {
         this.bot = bot;
+        return this;
+    }
+
+    @Override
+    public @NonNull DefaultBuilder autoJoinChannels(boolean autoJoin) {
+        this.autoJoinChannels = autoJoin;
         return this;
     }
 
