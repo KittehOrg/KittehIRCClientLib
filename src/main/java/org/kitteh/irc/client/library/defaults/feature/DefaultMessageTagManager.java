@@ -80,7 +80,7 @@ public class DefaultMessageTagManager extends AbstractNameValueProcessor<Message
         this.registerTagCreator(CapabilityManager.Defaults.SERVER_TIME, "time", DefaultMessageTagTime.FUNCTION);
         this.registerTagCreator(CapabilityManager.Defaults.MESSAGE_TAGS, "msgid", DefaultMessageTagMsgId.FUNCTION);
         this.registerTagCreator(CapabilityManager.Defaults.LABELED_RESPONSE, "label", DefaultMessageTagLabel.FUNCTION);
-        this.registerTagCreator(CapabilityManager.Defaults.MESSAGE_TAGS, "typing", DefaultMessageTagTyping.FUNCTION);
+        this.registerTagCreator(CapabilityManager.Defaults.MESSAGE_TAGS, "+typing", DefaultMessageTagTyping.FUNCTION);
     }
 
     @Override

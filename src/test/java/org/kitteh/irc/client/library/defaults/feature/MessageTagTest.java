@@ -2,12 +2,17 @@ package org.kitteh.irc.client.library.defaults.feature;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.jspecify.annotations.NonNull;
 import org.kitteh.irc.client.library.FakeClient;
 import org.kitteh.irc.client.library.element.MessageTag;
 import org.kitteh.irc.client.library.feature.MessageTagManager;
+import org.kitteh.irc.client.library.util.Listener;
+import org.mockito.ArgumentMatchers;
+import org.mockito.Mockito;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Test out message tag processing
@@ -114,5 +119,62 @@ public class MessageTagTest {
         Assertions.assertEquals(1, tags.size(), "Failed to process time tag");
         Assertions.assertInstanceOf(MessageTag.Time.class, tags.getFirst(), "Failed to process time tag as MessageTag.Time");
         Assertions.assertEquals(((MessageTag.Time) tags.getFirst()).getTime(), Instant.parse(TIME), "Failed to process time tag");
+    }
+
+    /**
+     * Tests the client-only typing tag with each spec value.
+     */
+    @Test
+    public void typingTag() {
+        for (MessageTag.Typing.State state : MessageTag.Typing.State.values()) {
+            String value = state.name().toLowerCase(Locale.ROOT);
+            List<MessageTag> tags = new FakeClient().getMessageTagManager().getCapabilityTags("+typing=" + value);
+            Assertions.assertEquals(1, tags.size(), "Failed to process typing tag");
+            MessageTag.Typing typing = Assertions.assertInstanceOf(MessageTag.Typing.class, tags.getFirst(), "Failed to process +typing=" + value + " as MessageTag.Typing");
+            Assertions.assertEquals("+typing", typing.getName());
+            Assertions.assertEquals(value, typing.getValue().orElse(null));
+            Assertions.assertEquals(state, typing.getState(), "Wrong state for +typing=" + value);
+        }
+    }
+
+    /**
+     * Tests that a typing tag with a missing or unknown value is left as a
+     * plain tag, without reporting an exception, and that the unprefixed
+     * name isn't treated as the typing tag.
+     */
+    @Test
+    public void typingTagInvalid() {
+        @SuppressWarnings("unchecked")
+        Listener<Exception> exceptions = Mockito.mock(Listener.class);
+        FakeClient client = new FakeClient() {
+            @Override
+            public @NonNull Listener<Exception> getExceptionListener() {
+                return exceptions;
+            }
+        };
+        for (String tag : new String[]{"+typing", "+typing=", "+typing=bogus", "+typing=activ", "typing=active"}) {
+            List<MessageTag> tags = client.getMessageTagManager().getCapabilityTags(tag);
+            Assertions.assertEquals(1, tags.size(), "Failed to process " + tag);
+            Assertions.assertFalse(tags.getFirst() instanceof MessageTag.Typing, "Should not be MessageTag.Typing: " + tag);
+        }
+        Mockito.verify(exceptions, Mockito.never()).queue(ArgumentMatchers.any());
+    }
+
+    /**
+     * Tests that typing values are matched regardless of the default locale.
+     */
+    @Test
+    public void typingTagLocale() {
+        Locale original = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+            for (String value : new String[]{"active", "ACTIVE"}) {
+                List<MessageTag> tags = new FakeClient().getMessageTagManager().getCapabilityTags("+typing=" + value);
+                MessageTag.Typing typing = Assertions.assertInstanceOf(MessageTag.Typing.class, tags.getFirst(), "Failed under Turkish locale: " + value);
+                Assertions.assertEquals(MessageTag.Typing.State.ACTIVE, typing.getState());
+            }
+        } finally {
+            Locale.setDefault(original);
+        }
     }
 }

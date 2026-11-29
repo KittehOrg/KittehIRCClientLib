@@ -90,6 +90,15 @@ public interface MessageTag {
     /**
      * Represents the `typing` client tag as specified here:
      * <a href="https://ircv3.net/specs/client-tags/typing#format">https://ircv3.net/specs/client-tags/typing#format</a>
+     * <p>
+     * Received as {@code +typing}, usually on a TAGMSG. A {@code +typing} tag
+     * with a missing or unknown value is not a Typing tag.
+     * <p>
+     * The spec leaves timing to the client: send no more than one
+     * notification per target every 3 seconds, and treat a sender as no
+     * longer typing once they send a message, leave, send
+     * {@link State#DONE}, or 6 seconds pass after {@link State#ACTIVE}
+     * (30 after {@link State#PAUSED}).
      */
     interface Typing extends MessageTag {
         /**

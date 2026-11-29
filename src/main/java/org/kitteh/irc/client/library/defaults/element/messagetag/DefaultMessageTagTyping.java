@@ -29,15 +29,28 @@ import org.kitteh.irc.client.library.element.MessageTag;
 import org.kitteh.irc.client.library.feature.MessageTagManager;
 import org.kitteh.irc.client.library.util.TriFunction;
 
+import java.util.Locale;
+
 /**
  * Default implementation of {@link Typing}.
  */
 public class DefaultMessageTagTyping extends MessageTagManager.DefaultMessageTag implements MessageTag.Typing {
     /**
-     * Function to create this message tag.
+     * Function to create this message tag. Returns null for a missing or
+     * unknown value, leaving the tag to be processed as a plain tag.
      */
-    @SuppressWarnings("ConstantConditions")
-    public static final TriFunction<Client, String, String, DefaultMessageTagTyping> FUNCTION = (client, name, value) -> new DefaultMessageTagTyping(name, value, State.valueOf(value.toUpperCase()));
+    public static final TriFunction<Client, String, String, DefaultMessageTagTyping> FUNCTION = (client, name, value) -> {
+        if (value == null) {
+            return null;
+        }
+        Typing.State state = switch (value.toLowerCase(Locale.ROOT)) {
+            case "active" -> Typing.State.ACTIVE;
+            case "paused" -> Typing.State.PAUSED;
+            case "done" -> Typing.State.DONE;
+            default -> null;
+        };
+        return (state == null) ? null : new DefaultMessageTagTyping(name, value, state);
+    };
 
     private final Typing.State state;
 
