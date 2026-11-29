@@ -166,6 +166,11 @@ public class FakeClient implements Client.WithManagement {
     }
 
     @Override
+    public boolean resolvePendingJoin(@NonNull String channel) {
+        return false;
+    }
+
+    @Override
     public @NonNull NetworkHandler getNetworkHandler() {
         return null;
     }

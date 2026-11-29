@@ -656,6 +656,15 @@ public class DefaultEventListenerTest {
     }
 
     /**
+     * Sets up channels with a JOIN awaiting a reply, each resolved once.
+     */
+    private void setUpPending(String... channels) {
+        CISet pending = new CISet(this.client);
+        pending.addAll(List.of(channels));
+        Mockito.when(this.client.resolvePendingJoin(Mockito.anyString())).thenAnswer(invocation -> pending.remove(invocation.<String>getArgument(0)));
+    }
+
+    /**
      * Tests a temporary JOIN failure firing an event and leaving the
      * channel intended.
      */
@@ -676,6 +685,7 @@ public class DefaultEventListenerTest {
     public void testJoinFailurePermanent() {
         this.setUpSelf(false);
         this.setUpIntended("#Meow");
+        this.setUpPending("#Meow");
         this.fireLine(":irc.network 403 Kitteh #meow :No such channel");
         Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ChannelJoinFailureEvent.class, event -> (event.getReason() == ChannelJoinFailureEvent.Reason.NO_SUCH_CHANNEL) && event.isRemovedFromIntended())));
         Mockito.verify(this.client, Mockito.times(1)).removeIntendedChannel("#meow");
@@ -698,6 +708,39 @@ public class DefaultEventListenerTest {
     }
 
     /**
+     * Tests 479 for an intended, untracked channel firing an event and
+     * removing the channel from the intended channels.
+     */
+    @Test
+    public void testJoinFailureBadChannelName() {
+        this.setUpSelf(false);
+        this.setUpIntended("#Reserved");
+        this.setUpPending("#Reserved");
+        this.fireLine(":irc.network 479 Kitteh #reserved :Illegal channel name");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ChannelJoinFailureEvent.class, event -> "#reserved".equals(event.getChannelName()) && (event.getReason() == ChannelJoinFailureEvent.Reason.BAD_CHANNEL_NAME) && "Illegal channel name".equals(event.getMessage()) && event.isRemovedFromIntended())));
+        Mockito.verify(this.client, Mockito.times(1)).removeIntendedChannel("#reserved");
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
+     * Tests 479 not being treated as a JOIN failure for a channel that isn't
+     * intended, such as a MODE +f target, or one the client is already in,
+     * or for Bahamut's form naming only the illegal tail of the name.
+     */
+    @Test
+    public void testJoinFailureBadChannelNameOtherUse() {
+        this.setUpSelf(false);
+        this.setUpIntended("#meow");
+        this.fireLine(":irc.network 479 Kitteh #forward :Illegal channel name");
+        this.fireLine(":irc.network 479 Kitteh \u0001ow :Channel name contains illegal characters");
+        this.joinSelfDifferentCase();
+        this.fireLine(":irc.network 479 Kitteh #meow :Illegal channel name");
+        Mockito.verify(this.eventManager, Mockito.never()).callEvent(Mockito.any(ChannelJoinFailureEvent.class));
+        Mockito.verify(this.client, Mockito.never()).removeIntendedChannel(Mockito.anyString());
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
      * Tests 437 and 477 for an intended, untracked channel firing an event
      * and leaving the channel intended.
      */
@@ -705,6 +748,7 @@ public class DefaultEventListenerTest {
     public void testJoinFailureAmbiguousIntended() {
         this.setUpSelf(false);
         this.setUpIntended("#Meow", "#Purr");
+        this.setUpPending("#Meow", "#Purr");
         Mockito.when(this.client.getRequestedNick()).thenReturn("Kitteh");
         this.fireLine(":irc.network 437 Kitteh #meow :Nick/channel is temporarily unavailable");
         this.fireLine(":irc.network 477 Kitteh #purr :Cannot join channel (+r) - you need to be logged into your NickServ account");
@@ -734,6 +778,166 @@ public class DefaultEventListenerTest {
         Mockito.verify(this.eventManager, Mockito.never()).callEvent(Mockito.any(ChannelJoinFailureEvent.class));
         Mockito.verify(this.client, Mockito.never()).removeIntendedChannel(Mockito.anyString());
         Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
+     * Tests 403, 476 and 479 for an intended channel with no JOIN sent yet,
+     * as with auto-join disabled, being ignored and leaving it intended.
+     */
+    @Test
+    public void testJoinFailureIntendedNotPending() {
+        this.setUpSelf(false);
+        this.setUpIntended("#meow");
+        this.fireLine(":irc.network 403 Kitteh #meow :No such channel");
+        this.fireLine(":irc.network 476 Kitteh #meow :Bad Channel Mask");
+        this.fireLine(":irc.network 479 Kitteh #meow :Illegal channel name");
+        Mockito.verify(this.eventManager, Mockito.never()).callEvent(Mockito.any(ChannelJoinFailureEvent.class));
+        Mockito.verify(this.client, Mockito.never()).removeIntendedChannel(Mockito.anyString());
+    }
+
+    /**
+     * Tests a 477 refusing a message to a channel whose JOIN already failed
+     * not being reported as a second join failure.
+     */
+    @Test
+    public void testJoinFailureMessageRefusalAfterJoinFailure() {
+        this.setUpSelf(false);
+        this.setUpIntended("#meow");
+        this.setUpPending("#meow");
+        this.fireLine(":irc.network 477 Kitteh #meow :You need to be identified to a registered account to join this channel");
+        this.fireLine(":irc.network 477 Kitteh #meow :You need to be identified to a registered account to message this channel");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.any(ChannelJoinFailureEvent.class));
+    }
+
+    /**
+     * Tests an error numeric without a reason resolving the pending JOIN, so
+     * a later 477 for the channel is ignored.
+     */
+    @Test
+    public void testJoinFailureUnknownNumericResolves() {
+        this.setUpSelf(false);
+        this.setUpIntended("#meow");
+        this.setUpPending("#meow");
+        this.fireLine(":irc.network 520 Kitteh #meow :Cannot join channel (+O)");
+        this.fireLine(":irc.network 477 Kitteh #meow :You need to be identified to a registered account to message this channel");
+        Mockito.verify(this.client, Mockito.times(2)).resolvePendingJoin("#meow");
+        Mockito.verify(this.eventManager, Mockito.never()).callEvent(Mockito.any(ChannelJoinFailureEvent.class));
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
+     * Tests JOIN refusals numbered above 599 (InspIRCd's 926 and UnrealIRCd's
+     * 972) resolving the pending JOIN, so a later 477 is ignored.
+     */
+    @Test
+    public void testJoinFailureHighNumericResolves() {
+        this.setUpSelf(false);
+        this.setUpIntended("#denied", "#restricted");
+        this.setUpPending("#denied", "#restricted");
+        this.fireLine(":irc.network 926 Kitteh #denied :Channel #denied is forbidden: No");
+        this.fireLine(":irc.network 972 Kitteh #restricted :You must be connected for at least 60 seconds");
+        this.fireLine(":irc.network 477 Kitteh #denied :You need to be identified to a registered account to message this channel");
+        this.fireLine(":irc.network 477 Kitteh #restricted :You need to be identified to a registered account to message this channel");
+        Mockito.verify(this.eventManager, Mockito.never()).callEvent(Mockito.any(ChannelJoinFailureEvent.class));
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
+     * Tests a numeric below 400 naming the channel, such as a reply to a
+     * query sent before the JOIN, not resolving the pending JOIN.
+     */
+    @Test
+    public void testJoinFailureLowNumericDoesNotResolve() {
+        this.setUpSelf(false);
+        this.setUpIntended("#meow");
+        this.setUpPending("#meow");
+        this.fireLine(":irc.network 324 Kitteh #meow +ntR");
+        this.fireLine(":irc.network 477 Kitteh #meow :You need to be identified to a registered account to join this channel");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ChannelJoinFailureEvent.class, event -> event.getReason() == ChannelJoinFailureEvent.Reason.NEEDS_REGISTRATION)));
+    }
+
+    /**
+     * Tests FAIL JOIN resolving the first of its context parameters with a
+     * pending JOIN, here the old name in CHANNEL_RENAMED, and not the new one.
+     */
+    @Test
+    public void testJoinFailureFailJoinResolves() {
+        this.setUpSelf(false);
+        this.setUpIntended("#old", "#new");
+        this.setUpPending("#old", "#new");
+        this.fireLine(":irc.network FAIL JOIN CHANNEL_RENAMED #old #new :The channel has been renamed");
+        this.fireLine(":irc.network 477 Kitteh #old :You need to be identified to a registered account to message this channel");
+        this.fireLine(":irc.network 477 Kitteh #new :You need to be identified to a registered account to join this channel");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.any(ChannelJoinFailureEvent.class));
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ChannelJoinFailureEvent.class, event -> "#new".equals(event.getChannelName()))));
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.any(FailEvent.class));
+    }
+
+    /**
+     * Tests FAIL for another command, or too short to have context, not
+     * resolving a pending JOIN.
+     */
+    @Test
+    public void testJoinFailureFailOtherCommand() {
+        this.setUpSelf(false);
+        this.setUpIntended("#old");
+        this.setUpPending("#old");
+        this.fireLine(":irc.network FAIL RENAME CANNOT_RENAME #old #new :The channel cannot be renamed");
+        this.fireLine(":irc.network FAIL JOIN UNKNOWN_ERROR :Something went wrong");
+        this.fireLine(":irc.network 477 Kitteh #old :You need to be identified to a registered account to join this channel");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ChannelJoinFailureEvent.class, event -> "#old".equals(event.getChannelName()))));
+    }
+
+    /**
+     * Tests a failed JOIN for a channel that isn't intended, as sent raw,
+     * being reported without removing anything from the intended channels.
+     */
+    @Test
+    public void testJoinFailureRawJoin() {
+        this.setUpSelf(false);
+        this.setUpIntended();
+        this.setUpPending("#raw");
+        this.fireLine(":irc.network 403 Kitteh #raw :No such channel");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ChannelJoinFailureEvent.class, event -> "#raw".equals(event.getChannelName()) && (event.getReason() == ChannelJoinFailureEvent.Reason.NO_SUCH_CHANNEL) && !event.isRemovedFromIntended())));
+        Mockito.verify(this.client, Mockito.never()).removeIntendedChannel(Mockito.anyString());
+    }
+
+    /**
+     * Tests 448 in reply to a JOIN firing an event and removing the channel
+     * from the intended channels, and being ignored otherwise.
+     */
+    @Test
+    public void testJoinFailureForbidden() {
+        this.setUpSelf(false);
+        this.setUpIntended("#Forbidden", "#other");
+        this.setUpPending("#forbidden");
+        this.fireLine(":irc.network 448 Kitteh #forbidden :Cannot join channel: Reserved for staff");
+        this.fireLine(":irc.network 448 Kitteh #other :Cannot join channel: Reserved for staff");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ChannelJoinFailureEvent.class, event -> "#forbidden".equals(event.getChannelName()) && (event.getReason() == ChannelJoinFailureEvent.Reason.FORBIDDEN_CHANNEL) && "Cannot join channel: Reserved for staff".equals(event.getMessage()) && event.isRemovedFromIntended())));
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.any(ChannelJoinFailureEvent.class));
+        Mockito.verify(this.client, Mockito.times(1)).removeIntendedChannel("#forbidden");
+    }
+
+    /**
+     * Tests an ambiguous numeric for a channel the client is in being
+     * ignored even if a JOIN for it is pending, as servers don't reply to a
+     * JOIN for a channel the client is already in.
+     */
+    @Test
+    public void testJoinFailurePendingButTracked() {
+        this.joinSelfDifferentCase();
+        this.setUpPending("#meow");
+        this.fireLine(":irc.network 477 Kitteh #meow :You need to be identified to a registered account to message this channel");
+        Mockito.verify(this.eventManager, Mockito.never()).callEvent(Mockito.any(ChannelJoinFailureEvent.class));
+    }
+
+    /**
+     * Tests the client's own JOIN resolving the pending JOIN.
+     */
+    @Test
+    public void testJoinResolvesPending() {
+        this.joinSelfDifferentCase();
+        Mockito.verify(this.client, Mockito.times(1)).resolvePendingJoin("#meow");
     }
 
     /**

@@ -213,6 +213,7 @@ public class DefaultClient implements Client.WithManagement {
 
     private final Set<String> channelsIntended = new CISet(this);
     private final Map<String, String> channelKeys = new CIKeyMap<>(this);
+    private final PendingJoins pendingJoins = new PendingJoins(this);
 
     private NetworkHandler networkHandler;
     private volatile ClientConnection connection;
@@ -936,6 +937,12 @@ public class DefaultClient implements Client.WithManagement {
     }
 
     @Override
+    public boolean resolvePendingJoin(@NonNull String channel) {
+        Sanity.nullCheck(channel, "Channel");
+        return this.pendingJoins.resolve(channel);
+    }
+
+    @Override
     public @NonNull Listener<String> getOutputListener() {
         return this.outputListener;
     }
@@ -989,7 +996,10 @@ public class DefaultClient implements Client.WithManagement {
     @Override
     public void beginMessageSendingImmediate(@NonNull Consumer<String> consumer) {
         synchronized (this.messageSendingLock) {
-            this.messageSendingImmediate.beginSending(consumer);
+            this.messageSendingImmediate.beginSending(line -> {
+                this.pendingJoins.lineSent(line);
+                consumer.accept(line);
+            });
         }
     }
 
@@ -1070,6 +1080,7 @@ public class DefaultClient implements Client.WithManagement {
         this.account = null;
         this.batchHold.clear();
         this.nestedBatchHold.clear();
+        this.pendingJoins.clear();
         this.actorTracker.reset();
         this.capabilityManager.reset();
         this.serverInfo = this.serverInfoSupplier.apply(this);

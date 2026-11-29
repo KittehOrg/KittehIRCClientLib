@@ -92,6 +92,7 @@ public class DefaultJoinListener extends AbstractDefaultListenerBase {
         }
         ChannelJoinEvent joinEvent = null;
         if (this.isSelf(user.getNick())) {
+            this.getClient().resolvePendingJoin(channelName);
             if (this.getClient().getActorTracker().shouldQueryChannelInformation()) {
                 this.getClient().sendRawLine("MODE " + channelName);
                 this.getClient().sendRawLine(DefaultWhoListener.getChannelWhoCommand(this.getClient(), channelName));

@@ -813,6 +813,16 @@ public interface Client extends ClientLinked {
         void removeIntendedChannel(@NonNull String channel);
 
         /**
+         * Marks a JOIN for a channel as resolved. A JOIN is awaiting a reply
+         * from when it is written to the connection until the server's first
+         * reply naming the channel, or until it times out.
+         *
+         * @param channel channel name, matched per the server's casemapping
+         * @return true if a JOIN for the channel was awaiting a reply
+         */
+        boolean resolvePendingJoin(@NonNull String channel);
+
+        /**
          * Gets the network handler.
          *
          * @return network handler
