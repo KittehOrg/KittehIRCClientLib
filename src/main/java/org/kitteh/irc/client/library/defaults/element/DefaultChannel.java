@@ -35,7 +35,7 @@ import org.kitteh.irc.client.library.element.mode.ChannelMode;
 import org.kitteh.irc.client.library.element.mode.ChannelUserMode;
 import org.kitteh.irc.client.library.element.mode.ModeInfo;
 import org.kitteh.irc.client.library.element.mode.ModeStatusList;
-import org.kitteh.irc.client.library.util.CIKeyMap;
+import org.kitteh.irc.client.library.feature.CaseMapping;
 import org.kitteh.irc.client.library.util.Sanity;
 import org.kitteh.irc.client.library.util.ToStringer;
 
@@ -128,14 +128,17 @@ public class DefaultChannel extends DefaultStaleable implements Channel {
     private final ModeStatusList<ChannelMode> channelModes;
     private final Map<Character, List<ModeInfo>> modeInfoLists;
     private final List<Member> members;
-    private final Map<String, Member> memberMap;
+    private final CaseMapping caseMapping;
+    private final Map<String, Integer> memberIndex;
     private final boolean complete;
     private final boolean joined;
     private final Topic topic;
     private final DefaultChannelCommands commands;
 
     /**
-     * Constructs the channel snapshot.
+     * Constructs the channel snapshot. The member index can be shared by
+     * snapshots of the same membership. Neither the member list nor the
+     * index is copied, so they must not be changed afterward.
      *
      * @param client client
      * @param name channel name
@@ -143,6 +146,9 @@ public class DefaultChannel extends DefaultStaleable implements Channel {
      * @param channelModes channel modes
      * @param modeInfoLists modeinfolists
      * @param members who is in the channel
+     * @param caseMapping case mapping the index's keys were lowercased with
+     * @param memberIndex each member's nick, lowercased, to its position in
+     * members
      * @param complete true if WHO completed
      * @param joined true if the client is in the channel
      * @param commands commands object
@@ -150,7 +156,7 @@ public class DefaultChannel extends DefaultStaleable implements Channel {
     public DefaultChannel(Client.@NonNull WithManagement client, @NonNull String name, @NonNull Topic topic,
                           @NonNull ModeStatusList<ChannelMode> channelModes,
                           @NonNull Map<Character, List<ModeInfo>> modeInfoLists,
-                          @NonNull List<Member> members,
+                          @NonNull List<Member> members, @NonNull CaseMapping caseMapping, @NonNull Map<String, Integer> memberIndex,
                           boolean complete, boolean joined, @NonNull DefaultChannelCommands commands) {
         super(client, name);
         this.complete = complete;
@@ -159,12 +165,9 @@ public class DefaultChannel extends DefaultStaleable implements Channel {
         this.topic = topic;
         this.commands = commands;
         this.modeInfoLists = modeInfoLists;
-        this.members = List.copyOf(members);
-        Map<String, Member> memberMap = new CIKeyMap<>(client);
-        for (Member member : this.members) {
-            memberMap.put(member.getNick(), member);
-        }
-        this.memberMap = Collections.unmodifiableMap(memberMap);
+        this.members = members;
+        this.caseMapping = caseMapping;
+        this.memberIndex = memberIndex;
     }
 
     @Override
@@ -197,7 +200,14 @@ public class DefaultChannel extends DefaultStaleable implements Channel {
 
     @Override
     public @NonNull Optional<Member> getMember(@NonNull String nick) {
-        return Optional.ofNullable(this.memberMap.get(Sanity.nullCheck(nick, "Nick")));
+        Sanity.nullCheck(nick, "Nick");
+        CaseMapping current = this.getClient().getServerInfo().getCaseMapping();
+        if (!current.equals(this.caseMapping)) {
+            // The server's case mapping changed after this snapshot was built
+            return this.members.stream().filter(member -> current.areEqualIgnoringCase(nick, member.getNick())).findFirst();
+        }
+        Integer position = this.memberIndex.get(this.caseMapping.toLowerCase(nick));
+        return (position == null) ? Optional.empty() : Optional.of(this.members.get(position));
     }
 
     @Override

@@ -45,17 +45,18 @@ import org.kitteh.irc.client.library.element.mode.ModeInfo;
 import org.kitteh.irc.client.library.element.mode.ModeStatus;
 import org.kitteh.irc.client.library.element.mode.ModeStatusList;
 import org.kitteh.irc.client.library.feature.ActorTracker;
+import org.kitteh.irc.client.library.feature.CaseMapping;
 import org.kitteh.irc.client.library.util.CIKeyMap;
 import org.kitteh.irc.client.library.util.CISet;
 import org.kitteh.irc.client.library.util.ToStringer;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -98,30 +99,321 @@ public class DefaultActorTracker implements ActorTracker {
         }
     }
 
+    /**
+     * Caches a snapshot, built on whichever thread asks for it, while
+     * changes happen on the input thread.
+     * <p>
+     * Each change increments a generation counter after changing fields,
+     * without locking, and a snapshot is tagged with the generation read
+     * before building it. A snapshot whose generation is no longer current
+     * isn't served, so one built from old data and cached after a change
+     * is rebuilt on the next request. Reading the counter (volatile) before
+     * any fields also makes the input thread's changes visible to the
+     * building thread.
+     *
+     * @param <T> snapshot type
+     */
     private class IrcStaleable<T extends Staleable> extends IrcActor {
-        private @Nullable T snapshot;
+        private record Cached<T>(@NonNull T snapshot, long generation) {
+        }
+
+        private final AtomicLong generation = new AtomicLong();
+        private volatile @Nullable Cached<T> cached;
 
         IrcStaleable(@NonNull String name) {
             super(name);
         }
 
+        /**
+         * Gets if the given snapshot isn't the current one.
+         *
+         * @param potentiallyStale snapshot
+         * @return true if stale
+         */
         boolean isStale(@NonNull Object potentiallyStale) {
-            return this.snapshot != potentiallyStale;
+            Cached<T> current = this.cached;
+            return (current == null) || (current.generation() != this.generation.get()) || (current.snapshot() != potentiallyStale);
         }
 
+        /**
+         * Marks the current snapshot stale. Call after changing the state
+         * snapshots are built from.
+         */
         void markStale() {
-            this.snapshot = null;
+            this.generation.incrementAndGet();
         }
 
-        boolean hasSnapshot() {
-            return this.snapshot != null;
-        }
-
+        // Synchronized only so concurrent requests don't build twice; markStale doesn't wait on it
         synchronized @NonNull T snapshot(@NonNull Supplier<T> supplier) {
-            if (this.snapshot != null) {
-                return this.snapshot;
+            long generation = this.generation.get();
+            Cached<T> current = this.cached;
+            if ((current != null) && (current.generation() == generation)) {
+                return current.snapshot();
             }
-            return this.snapshot = supplier.get();
+            T built = supplier.get();
+            this.cached = new Cached<>(built, generation);
+            return built;
+        }
+    }
+
+    /**
+     * A nick with its lowercase form, so it's lowercased once when looked up
+     * in several channels.
+     *
+     * @param nick nick
+     * @param lower nick lowercased with the mapping
+     * @param mapping case mapping used
+     */
+    private record NickKey(@NonNull String nick, @NonNull String lower, @NonNull CaseMapping mapping) {
+    }
+
+    /**
+     * A channel's members: their nicks and modes, and the {@link
+     * Channel.Member} last built for each. A change to one member drops only
+     * that member's cached Member, so a new channel snapshot only builds the
+     * members that changed. Members are kept in a list with a lowercase nick
+     * index, updated in place on join, part and nick change; snapshots share
+     * the index until membership changes.
+     * <p>
+     * The lock is only held briefly and never while calling other objects,
+     * as building a Member builds a user snapshot, which reads tables.
+     */
+    private static final class MemberTable {
+        /**
+         * A consistent copy of the table for building a snapshot.
+         *
+         * @param nicks nicks in order
+         * @param modes each member's modes, copied only where there's no cached Member
+         * @param members cached Members, null where one must be built
+         * @param index lowercase nick to position
+         * @param mapping case mapping of the index
+         * @param version table version, to store built Members against
+         */
+        record View(@NonNull String[] nicks, @Nullable Set<ChannelUserMode>[] modes, Channel.@Nullable Member[] members,
+                    @NonNull Map<String, Integer> index, @NonNull CaseMapping mapping, long version) {
+        }
+
+        private final List<String> nicks = new ArrayList<>();
+        private final List<String> lowerNicks = new ArrayList<>();
+        private final List<Set<ChannelUserMode>> modes = new ArrayList<>();
+        private final List<Channel.@Nullable Member> members = new ArrayList<>();
+        private final Map<String, Integer> index = new HashMap<>();
+        private @Nullable Map<String, Integer> publishedIndex;
+        private @Nullable CaseMapping mapping;
+        private long version;
+
+        private void ensureMapping(@NonNull CaseMapping mapping) {
+            if (!mapping.equals(this.mapping)) {
+                this.mapping = mapping;
+                this.index.clear();
+                // Nicks that differed under the old mapping can be equal under the new one, which the server
+                // treats as one nick. Keep the first listed, so every listed member can be found by nick.
+                int kept = 0;
+                for (int i = 0; i < this.nicks.size(); i++) {
+                    String lower = mapping.toLowerCase(this.nicks.get(i));
+                    if (this.index.putIfAbsent(lower, kept) == null) {
+                        this.nicks.set(kept, this.nicks.get(i));
+                        this.lowerNicks.set(kept, lower);
+                        this.modes.set(kept, this.modes.get(i));
+                        this.members.set(kept, this.members.get(i));
+                        kept++;
+                    }
+                }
+                for (int last = this.nicks.size() - 1; last >= kept; last--) {
+                    this.nicks.remove(last);
+                    this.lowerNicks.remove(last);
+                    this.modes.remove(last);
+                    this.members.remove(last);
+                }
+                this.membershipChanged();
+            }
+        }
+
+        private void membershipChanged() {
+            this.publishedIndex = null;
+            this.version++;
+        }
+
+        private @Nullable Integer find(@NonNull NickKey key) {
+            this.ensureMapping(key.mapping());
+            return this.index.get(key.lower());
+        }
+
+        private int add(@NonNull NickKey key, @NonNull Set<ChannelUserMode> modes) {
+            int position = this.nicks.size();
+            this.nicks.add(key.nick());
+            this.lowerNicks.add(key.lower());
+            this.modes.add(modes);
+            this.members.add(null);
+            this.index.put(key.lower(), position);
+            this.membershipChanged();
+            return position;
+        }
+
+        private void removeAt(int position) {
+            this.index.remove(this.lowerNicks.get(position));
+            int last = this.nicks.size() - 1;
+            if (position != last) {
+                // Swap the last member into the gap, so removal doesn't shift everyone
+                this.nicks.set(position, this.nicks.get(last));
+                this.lowerNicks.set(position, this.lowerNicks.get(last));
+                this.modes.set(position, this.modes.get(last));
+                this.members.set(position, this.members.get(last));
+                this.index.put(this.lowerNicks.get(position), position);
+            }
+            this.nicks.remove(last);
+            this.lowerNicks.remove(last);
+            this.modes.remove(last);
+            this.members.remove(last);
+            this.membershipChanged();
+        }
+
+        synchronized boolean contains(@NonNull NickKey key) {
+            return this.find(key) != null;
+        }
+
+        synchronized @NonNull List<String> nicks() {
+            return new ArrayList<>(this.nicks);
+        }
+
+        synchronized @Nullable Set<ChannelUserMode> getModes(@NonNull NickKey key) {
+            Integer position = this.find(key);
+            return (position == null) ? null : Set.copyOf(this.modes.get(position));
+        }
+
+        synchronized boolean hasModes(@NonNull NickKey key) {
+            Integer position = this.find(key);
+            return (position != null) && !this.modes.get(position).isEmpty();
+        }
+
+        /**
+         * Sets a member's modes, adding them if not a member.
+         *
+         * @param key nick
+         * @param modes modes
+         * @return true if added
+         */
+        synchronized boolean setModes(@NonNull NickKey key, @NonNull Set<ChannelUserMode> modes) {
+            Integer position = this.find(key);
+            if (position == null) {
+                this.add(key, new HashSet<>(modes));
+                return true;
+            }
+            // The latest spelling the server sent wins; the lowercase form, and so the index, is unchanged
+            this.nicks.set(position, key.nick());
+            this.modes.set(position, new HashSet<>(modes));
+            this.members.set(position, null);
+            this.version++;
+            return false;
+        }
+
+        /**
+         * Adds or removes a mode, adding the nick as a member if not one.
+         *
+         * @param key nick
+         * @param mode mode
+         * @param add true to add the mode, false to remove it
+         * @return true if the nick was added as a member
+         */
+        synchronized boolean changeMode(@NonNull NickKey key, @NonNull ChannelUserMode mode, boolean add) {
+            Integer position = this.find(key);
+            boolean added = position == null;
+            if (added) {
+                position = this.add(key, new HashSet<>());
+            }
+            if (add) {
+                this.modes.get(position).add(mode);
+            } else {
+                this.modes.get(position).remove(mode);
+            }
+            this.members.set(position, null);
+            this.version++;
+            return added;
+        }
+
+        synchronized boolean remove(@NonNull NickKey key) {
+            Integer position = this.find(key);
+            if (position == null) {
+                return false;
+            }
+            this.removeAt(position);
+            return true;
+        }
+
+        synchronized void rename(@NonNull NickKey oldKey, @NonNull NickKey newKey) {
+            Integer position = this.find(oldKey);
+            if (position == null) {
+                return;
+            }
+            this.ensureMapping(newKey.mapping());
+            Integer existing = this.index.get(newKey.lower());
+            if ((existing != null) && !existing.equals(position)) {
+                // Out of sync: the new nick was already listed; it's replaced
+                int last = this.nicks.size() - 1;
+                this.removeAt(existing);
+                if (position == last) {
+                    position = existing;
+                }
+            }
+            this.index.remove(this.lowerNicks.get(position));
+            this.nicks.set(position, newKey.nick());
+            this.lowerNicks.set(position, newKey.lower());
+            this.index.put(newKey.lower(), position);
+            this.members.set(position, null);
+            this.membershipChanged();
+        }
+
+        /**
+         * Drops the cached Member for a nick, if a member.
+         *
+         * @param key nick
+         * @return true if a member
+         */
+        synchronized boolean invalidate(@NonNull NickKey key) {
+            Integer position = this.find(key);
+            if (position == null) {
+                return false;
+            }
+            this.members.set(position, null);
+            // Even with nothing cached, a snapshot being built now may hold an old copy of this member
+            this.version++;
+            return true;
+        }
+
+        synchronized void invalidateAll() {
+            Collections.fill(this.members, null);
+            this.version++;
+        }
+
+        @SuppressWarnings("unchecked")
+        synchronized @NonNull View view(@NonNull CaseMapping mapping) {
+            this.ensureMapping(mapping);
+            int size = this.nicks.size();
+            Set<ChannelUserMode>[] modes = new Set[size];
+            Channel.Member[] members = this.members.toArray(new Channel.Member[size]);
+            for (int i = 0; i < size; i++) {
+                if (members[i] == null) {
+                    modes[i] = Set.copyOf(this.modes.get(i));
+                }
+            }
+            if (this.publishedIndex == null) {
+                this.publishedIndex = Collections.unmodifiableMap(new HashMap<>(this.index));
+            }
+            return new View(this.nicks.toArray(new String[size]), modes, members, this.publishedIndex, mapping, this.version);
+        }
+
+        /**
+         * Caches Members built from a view, unless the table has changed since.
+         *
+         * @param version the view's version
+         * @param built Members in the view's order
+         */
+        synchronized void store(long version, Channel.@NonNull Member @NonNull [] built) {
+            if (version == this.version) {
+                for (int i = 0; i < built.length; i++) {
+                    this.members.set(i, built[i]);
+                }
+            }
         }
     }
 
@@ -129,7 +421,12 @@ public class DefaultActorTracker implements ActorTracker {
         private final Map<Character, ModeStatus<ChannelMode>> channelModes = new HashMap<>();
         private final Map<Character, List<ModeInfo>> modeInfoLists = new HashMap<>();
         private final Set<Character> trackedModes = new HashSet<>();
-        private final Map<String, Set<ChannelUserMode>> modes;
+        private final MemberTable members = new MemberTable();
+        private final Object whoLock = new Object();
+        // Guards channelModes, modeInfoLists, trackedModes and the topic, changed on the input thread and copied for snapshots
+        private final Object stateLock = new Object();
+        private volatile ISupportParameter.@Nullable Prefix memberPrefix;
+        private Comparator<ChannelUserMode> memberModeComparator = Comparator.comparing(ChannelUserMode::getChar);
         private final DefaultChannel.DefaultChannelCommands commands;
         private volatile boolean fullListReceived;
         private long lastWho = System.currentTimeMillis();
@@ -141,7 +438,6 @@ public class DefaultActorTracker implements ActorTracker {
 
         private IrcChannel(@NonNull String channel) {
             super(channel);
-            this.modes = new CIKeyMap<>(DefaultActorTracker.this.client);
             this.commands = new DefaultChannel.DefaultChannelCommands(DefaultActorTracker.this.client, channel);
         }
 
@@ -151,34 +447,38 @@ public class DefaultActorTracker implements ActorTracker {
         }
 
         void setListInProgress() {
-            synchronized (this.modes) {
+            synchronized (this.whoLock) {
                 this.lastWho = System.currentTimeMillis();
             }
         }
 
         private void setTracked(boolean tracked) {
             this.tracked = tracked;
-            this.modes.keySet().forEach(DefaultActorTracker.this::staleUser);
+            this.members.nicks().forEach(DefaultActorTracker.this::staleUser);
             this.markStale();
         }
 
         void setTopic(@NonNull String topic) {
-            this.topic = topic;
-            this.topicTime = null;
-            this.topicSetter = null;
+            synchronized (this.stateLock) {
+                this.topic = topic;
+                this.topicTime = null;
+                this.topicSetter = null;
+            }
             this.markStale();
         }
 
         void setTopic(long time, @NonNull Actor actor) {
-            this.topicTime = Instant.ofEpochMilli(time);
-            this.topicSetter = actor;
+            synchronized (this.stateLock) {
+                this.topicTime = Instant.ofEpochMilli(time);
+                this.topicSetter = actor;
+            }
             this.markStale();
         }
 
         @Override
         @NonNull DefaultChannel snapshot() {
             if (DefaultActorTracker.this.queryChannelInformation) {
-                synchronized (this.modes) {
+                synchronized (this.whoLock) {
                     if (this.tracked && !this.fullListReceived && (this.whoRetries < MAX_WHO_RETRIES)) {
                         long now = System.currentTimeMillis();
                         // Back off, giving up if the server never completes the list,
@@ -191,66 +491,108 @@ public class DefaultActorTracker implements ActorTracker {
                     }
                 }
             }
+            if (DefaultActorTracker.this.client.getServerInfo().getISupportParameter("PREFIX", ISupportParameter.Prefix.class).orElse(null) != this.memberPrefix) {
+                this.markStale();
+            }
             return super.snapshot(() -> {
-                ModeStatusList<ChannelMode> channelModes = DefaultModeStatusList.of(this.channelModes.values());
-                this.trackedModes.stream()
-                        .filter(character -> !this.modeInfoLists.containsKey(character))
-                        .forEach(character -> this.modeInfoLists.put(character, Collections.unmodifiableList(new ArrayList<>())));
+                List<ModeStatus<ChannelMode>> channelModeList;
                 Map<Character, List<ModeInfo>> modeInfoLists = new HashMap<>();
-                for (Map.Entry<Character, List<ModeInfo>> entry : this.modeInfoLists.entrySet()) {
-                    modeInfoLists.put(entry.getKey(), List.copyOf(entry.getValue()));
+                DefaultChannelTopic topic;
+                synchronized (this.stateLock) {
+                    channelModeList = new ArrayList<>(this.channelModes.values());
+                    for (Map.Entry<Character, List<ModeInfo>> entry : this.modeInfoLists.entrySet()) {
+                        modeInfoLists.put(entry.getKey(), List.copyOf(entry.getValue()));
+                    }
+                    topic = new DefaultChannelTopic(this.topicTime, this.topic, this.topicSetter);
                 }
-                Optional<ISupportParameter.Prefix> prefix = DefaultActorTracker.this.client.getServerInfo().getISupportParameter("PREFIX", ISupportParameter.Prefix.class);
-                Comparator<ChannelUserMode> comparator = prefix
-                        .<Comparator<ChannelUserMode>>map(prefix1 -> Comparator.comparingInt(prefix1.getModes()::indexOf))
-                        .orElseGet(() -> Comparator.comparing(ChannelUserMode::getChar));
-                List<Channel.Member> members = new ArrayList<>(this.modes.size());
-                for (Map.Entry<String, Set<ChannelUserMode>> entry : this.modes.entrySet()) {
-                    SortedSet<ChannelUserMode> newSet = new TreeSet<>(comparator);
-                    newSet.addAll(entry.getValue());
-                    IrcUser user = DefaultActorTracker.this.trackedUsers.get(entry.getKey());
-                    members.add(new DefaultChannel.DefaultMember(entry.getKey(), newSet, (user == null) ? null : user.snapshot()));
+                ModeStatusList<ChannelMode> channelModes = DefaultModeStatusList.of(channelModeList);
+                ISupportParameter.Prefix prefix = DefaultActorTracker.this.client.getServerInfo().getISupportParameter("PREFIX", ISupportParameter.Prefix.class).orElse(null);
+                if (prefix != this.memberPrefix) {
+                    // Members' modes are sorted by PREFIX, so rebuild them all when it changes
+                    this.memberPrefix = prefix;
+                    this.memberModeComparator = (prefix == null) ? Comparator.comparing(ChannelUserMode::getChar) : Comparator.comparingInt(prefix.getModes()::indexOf);
+                    this.members.invalidateAll();
                 }
-                return new DefaultChannel(DefaultActorTracker.this.client, this.getName(),
-                        new DefaultChannelTopic(IrcChannel.this.topicTime, IrcChannel.this.topic, IrcChannel.this.topicSetter),
-                        channelModes, modeInfoLists, members, this.fullListReceived, this.tracked, this.commands);
+                MemberTable.View view = this.members.view(DefaultActorTracker.this.client.getServerInfo().getCaseMapping());
+                Channel.Member[] built = view.members();
+                List<IrcUser> builtUsers = new ArrayList<>();
+                List<User> builtUserSnapshots = new ArrayList<>();
+                boolean changed = false;
+                for (int i = 0; i < built.length; i++) {
+                    if (built[i] == null) {
+                        SortedSet<ChannelUserMode> modes = new TreeSet<>(this.memberModeComparator);
+                        modes.addAll(view.modes()[i]);
+                        IrcUser user = DefaultActorTracker.this.trackedUsers.get(view.nicks()[i]);
+                        User userSnapshot = (user == null) ? null : user.snapshot();
+                        if (user != null) {
+                            builtUsers.add(user);
+                            builtUserSnapshots.add(userSnapshot);
+                        }
+                        built[i] = new DefaultChannel.DefaultMember(view.nicks()[i], modes, userSnapshot);
+                        changed = true;
+                    }
+                }
+                boolean usersCurrent = true;
+                for (int i = 0; usersCurrent && (i < builtUsers.size()); i++) {
+                    usersCurrent = !builtUsers.get(i).isStale(builtUserSnapshots.get(i));
+                }
+                if (changed && usersCurrent) {
+                    // Not caching members whose user changed while building; the change also made this channel stale
+                    this.members.store(view.version(), built);
+                }
+                return new DefaultChannel(DefaultActorTracker.this.client, this.getName(), topic,
+                        channelModes, modeInfoLists, Collections.unmodifiableList(Arrays.asList(built)), view.mapping(), view.index(),
+                        this.fullListReceived, this.tracked, this.commands);
             });
         }
 
         void trackMode(@NonNull ChannelMode mode, boolean track) {
-            if (track && this.trackedModes.add(mode.getChar())) {
+            boolean added;
+            boolean removed = false;
+            synchronized (this.stateLock) {
+                added = track && this.trackedModes.add(mode.getChar());
+                if (added) {
+                    // Empty until the list arrives; changes seen before then are added to it
+                    this.modeInfoLists.put(mode.getChar(), new ArrayList<>());
+                } else if (!track && this.trackedModes.remove(mode.getChar())) {
+                    this.modeInfoLists.remove(mode.getChar());
+                    removed = true;
+                }
+            }
+            if (added || removed) {
                 this.markStale();
+            }
+            if (added) {
                 // Request the mode list (bans, quiets, etc)
                 new ChannelModeCommand(DefaultActorTracker.this.client, this.getName()).add(ModeStatus.Action.ADD, mode).execute();
-            } else if (!track && this.trackedModes.remove(mode.getChar())) {
-                this.modeInfoLists.remove(mode.getChar());
-                this.markStale();
             }
         }
 
         void setModeInfoList(char character, @NonNull List<ModeInfo> modeInfoList) {
-            if (!this.trackedModes.contains(character)) {
-                return;
+            synchronized (this.stateLock) {
+                if (!this.trackedModes.contains(character)) {
+                    return;
+                }
+                // Copied, as the given list may be shared (e.g. with an event) and this one is changed later
+                this.modeInfoLists.put(character, new ArrayList<>(modeInfoList));
             }
-            this.modeInfoLists.put(character, modeInfoList);
             this.markStale();
         }
 
         void trackModeInfo(boolean add, @NonNull ModeInfo modeInfo) {
-            if (!this.trackedModes.contains(modeInfo.getMode().getChar())) {
-                return;
-            }
-            if (add) {
-                this.modeInfoLists.get(modeInfo.getMode().getChar()).add(modeInfo);
-            } else {
-                Iterator<ModeInfo> iterator = this.modeInfoLists.get(modeInfo.getMode().getChar()).iterator();
-                while (iterator.hasNext()) {
-                    if (modeInfo.getMask().equals(iterator.next().getMask())) {
-                        iterator.remove();
-                        return;
-                    }
+            synchronized (this.stateLock) {
+                char character = modeInfo.getMode().getChar();
+                if (!this.trackedModes.contains(character)) {
+                    return;
+                }
+                List<ModeInfo> list = this.modeInfoLists.computeIfAbsent(character, c -> new ArrayList<>());
+                if (add) {
+                    list.add(modeInfo);
+                } else {
+                    list.removeIf(info -> modeInfo.getMask().equals(info.getMask()));
                 }
             }
+            this.markStale();
         }
 
         void trackUser(@NonNull User user, @NonNull Set<ChannelUserMode> modes) {
@@ -272,43 +614,44 @@ public class DefaultActorTracker implements ActorTracker {
                     }
                 }
             }
-            if (!this.modes.containsKey(nickname) || this.modes.get(nickname).isEmpty()) {
-                this.setModes(nickname, modes);
+            NickKey key = DefaultActorTracker.this.key(nickname);
+            if (!this.members.hasModes(key) && this.members.setModes(key, modes)) {
+                // Newly listed, so the user's channels changed
+                DefaultActorTracker.this.staleUser(nickname);
             }
             this.markStale();
         }
 
         void trackUserModeAdd(@NonNull String nick, @NonNull ChannelUserMode mode) {
-            this.getModes(nick).add(mode);
-            this.markStale();
+            this.changeUserMode(nick, mode, true);
         }
 
         void trackUserModeRemove(@NonNull String nick, @NonNull ChannelUserMode mode) {
-            this.getModes(nick).remove(mode);
-            this.markStale();
+            this.changeUserMode(nick, mode, false);
         }
 
-        private void trackUserNick(@NonNull String oldNick, @NonNull String newNick) {
-            Set<ChannelUserMode> modes = this.modes.remove(oldNick);
-            if (modes != null) {
-                this.setModes(newNick, modes);
+        private void changeUserMode(@NonNull String nick, @NonNull ChannelUserMode mode, boolean add) {
+            if (this.members.changeMode(DefaultActorTracker.this.key(nick), mode, add)) {
+                // Wasn't listed, so the user's channels changed
+                DefaultActorTracker.this.staleUser(nick);
             }
             this.markStale();
         }
 
+        private void trackUserNick(@NonNull NickKey oldKey, @NonNull NickKey newKey) {
+            this.members.rename(oldKey, newKey);
+            this.markStale();
+        }
+
         void trackUserPart(@NonNull String nick) {
-            this.modes.remove(nick);
+            this.members.remove(DefaultActorTracker.this.key(nick));
             DefaultActorTracker.this.checkUserForTracking(nick);
             DefaultActorTracker.this.staleUser(nick);
             this.markStale();
         }
 
-        private @NonNull Set<ChannelUserMode> getModes(@NonNull String nick) {
-            return this.modes.computeIfAbsent(nick, k -> new HashSet<>());
-        }
-
         private void setModes(@NonNull String nick, @NonNull Set<ChannelUserMode> modes) {
-            this.modes.put(nick, new HashSet<>(modes));
+            this.members.setModes(DefaultActorTracker.this.key(nick), modes);
             this.markStale();
         }
 
@@ -320,13 +663,15 @@ public class DefaultActorTracker implements ActorTracker {
                     this.trackUserModeRemove(status.getParameter().get(), (ChannelUserMode) status.getMode());
                 }
             });
-            statusList.getAll().stream().filter(status -> !(status.getMode() instanceof ChannelUserMode) && (status.getMode().getType() != ChannelMode.Type.A_MASK)).forEach(status -> {
-                if (status.getAction() == ModeStatus.Action.ADD) {
-                    this.channelModes.put(status.getMode().getChar(), status);
-                } else {
-                    this.channelModes.remove(status.getMode().getChar());
-                }
-            });
+            synchronized (this.stateLock) {
+                statusList.getAll().stream().filter(status -> !(status.getMode() instanceof ChannelUserMode) && (status.getMode().getType() != ChannelMode.Type.A_MASK)).forEach(status -> {
+                    if (status.getAction() == ModeStatus.Action.ADD) {
+                        this.channelModes.put(status.getMode().getChar(), status);
+                    } else {
+                        this.channelModes.remove(status.getMode().getChar());
+                    }
+                });
+            }
             this.markStale();
         }
 
@@ -422,8 +767,9 @@ public class DefaultActorTracker implements ActorTracker {
         void markStale() {
             super.markStale();
             // Channel snapshots hold snapshots of their users
+            NickKey key = DefaultActorTracker.this.key(this.nick);
             for (IrcChannel channel : DefaultActorTracker.this.trackedChannels.values()) {
-                if (channel.hasSnapshot() && channel.modes.containsKey(this.nick)) {
+                if (channel.members.invalidate(key)) {
                     channel.markStale();
                 }
             }
@@ -433,8 +779,9 @@ public class DefaultActorTracker implements ActorTracker {
         @NonNull DefaultUser snapshot() {
             return super.snapshot(() -> {
                 Set<String> chanSet = new CISet(DefaultActorTracker.this.client);
+                NickKey key = DefaultActorTracker.this.key(this.nick);
                 for (IrcChannel channel : DefaultActorTracker.this.trackedChannels.values()) {
-                    if (channel.modes.containsKey(this.nick)) {
+                    if (channel.members.contains(key)) {
                         chanSet.add(channel.getName());
                     }
                 }
@@ -475,7 +822,7 @@ public class DefaultActorTracker implements ActorTracker {
 
     private volatile @Nullable String lastServerName;
 
-    private boolean queryChannelInformation = true;
+    private volatile boolean queryChannelInformation = true;
 
     /**
      * Constructs the tracker.
@@ -553,8 +900,8 @@ public class DefaultActorTracker implements ActorTracker {
     @Override
     public @NonNull Set<ChannelUserMode> getChannelUserModes(@NonNull String channel, @NonNull String nick) {
         IrcChannel ch = this.trackedChannels.get(channel);
-        Set<ChannelUserMode> modes = (ch == null) ? null : ch.modes.get(nick);
-        return (modes == null) ? Set.of() : Set.copyOf(modes);
+        Set<ChannelUserMode> modes = (ch == null) ? null : ch.members.getModes(this.key(nick));
+        return (modes == null) ? Set.of() : modes;
     }
 
     @Override
@@ -741,6 +1088,7 @@ public class DefaultActorTracker implements ActorTracker {
             IrcUser ircUser = new IrcUser(id, user.getName(), user.getNick(), user.getUserString(), user.getHost());
             this.trackedUsers.put(user.getNick(), ircUser);
             this.trackedUsersById.put(id, ircUser);
+            ircUser.markStale(); // Members already listed by nick now have a user
         }
     }
 
@@ -761,7 +1109,11 @@ public class DefaultActorTracker implements ActorTracker {
             // Out of sync with the server, which wouldn't allow a nick in use; the old user is gone
             this.untrackUser(replaced);
         }
-        this.trackedChannels.values().forEach(channel -> channel.trackUserNick(oldNick, newNick));
+        NickKey oldKey = this.key(oldNick);
+        NickKey newKey = this.key(newNick);
+        this.trackedChannels.values().forEach(channel -> channel.trackUserNick(oldKey, newKey));
+        // A snapshot built since setNick, before the channels were renamed, lists none of them
+        user.markStale();
     }
 
     @Override
@@ -803,7 +1155,7 @@ public class DefaultActorTracker implements ActorTracker {
         if (ch != null) {
             ch.setTracked(false);
             // Users only seen in this channel can no longer be kept up to date
-            new ArrayList<>(ch.modes.keySet()).forEach(this::checkUserForTracking);
+            ch.members.nicks().forEach(this::checkUserForTracking);
         }
     }
 
@@ -834,8 +1186,11 @@ public class DefaultActorTracker implements ActorTracker {
      * @param nick nickname
      */
     private void checkUserForTracking(@NonNull String nick) {
-        if (!this.client.getServerInfo().getCaseMapping().areEqualIgnoringCase(nick, this.client.getNick())
-                && this.trackedChannels.values().stream().noneMatch(channel -> channel.modes.containsKey(nick))) {
+        if (this.client.getServerInfo().getCaseMapping().areEqualIgnoringCase(nick, this.client.getNick())) {
+            return;
+        }
+        NickKey key = this.key(nick);
+        if (this.trackedChannels.values().stream().noneMatch(channel -> channel.members.contains(key))) {
             IrcUser removed = this.trackedUsers.remove(nick);
             if (removed != null) {
                 this.untrackUser(removed);
@@ -854,6 +1209,11 @@ public class DefaultActorTracker implements ActorTracker {
             this.trackedUsersById.remove(user.id);
         }
         user.markStale();
+    }
+
+    private @NonNull NickKey key(@NonNull String nick) {
+        CaseMapping mapping = this.client.getServerInfo().getCaseMapping();
+        return new NickKey(nick, mapping.toLowerCase(nick), mapping);
     }
 
     private void staleUser(String nick) {

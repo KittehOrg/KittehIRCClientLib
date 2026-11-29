@@ -2031,4 +2031,82 @@ public class DefaultEventListenerTest {
                 e -> e.getWhoisData().getNick().equals("Fish") && e.getWhoisData().getId().isEmpty())));
         Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
     }
+
+    /**
+     * Tests a user's change rebuilding only their member in the next
+     * channel snapshot, reusing the other members.
+     */
+    @Test
+    public void testUnchangedMembersReused() {
+        this.joinSelfWho(false);
+        this.fireLine(":Cat!~cat@cat.test JOIN #meow");
+        this.fireLine(":Dog!~dog@dog.test JOIN #meow");
+        Channel before = this.actorTracker.getTrackedChannel("#meow").orElseThrow();
+        this.fireLine(":Cat!~cat@cat.test AWAY :gone");
+        Channel after = this.actorTracker.getTrackedChannel("#meow").orElseThrow();
+        Assertions.assertNotSame(before, after);
+        Assertions.assertSame(before.getMember("Dog").orElseThrow(), after.getMember("Dog").orElseThrow());
+        Assertions.assertNotSame(before.getMember("Cat").orElseThrow(), after.getMember("Cat").orElseThrow());
+        Assertions.assertTrue(before.getMember("Cat").orElseThrow().getUser().orElseThrow().isAway().isEmpty());
+        Assertions.assertEquals(Optional.of(true), after.getMember("Cat").orElseThrow().getUser().orElseThrow().isAway());
+    }
+
+    /**
+     * Tests members staying findable when one leaves from the middle of
+     * the list, and after a nick change, with modes kept.
+     */
+    @Test
+    public void testMemberRemovalAndRename() {
+        this.joinSelfWho(false);
+        this.fireLine(":Cat!~cat@cat.test JOIN #meow");
+        this.fireLine(":Dog!~dog@dog.test JOIN #meow");
+        this.fireLine(":Fish!~fish@fish.test JOIN #meow");
+        this.fireLine(":Op!op@meow.test MODE #meow +v Fish");
+        this.actorTracker.getTrackedChannel("#meow").orElseThrow(); // Build, so members are cached
+        this.fireLine(":Cat!~cat@cat.test PART #meow");
+        Channel channel = this.actorTracker.getTrackedChannel("#meow").orElseThrow();
+        Assertions.assertTrue(channel.getMember("Cat").isEmpty());
+        Assertions.assertEquals(3, channel.getMembers().size());
+        Assertions.assertEquals('v', channel.getMember("FISH").orElseThrow().getModes().first().getChar());
+        Assertions.assertEquals("Dog", channel.getMember("dog").orElseThrow().getNick());
+
+        this.fireLine(":Fish!~fish@fish.test NICK Shark");
+        channel = this.actorTracker.getTrackedChannel("#meow").orElseThrow();
+        Assertions.assertTrue(channel.getMember("Fish").isEmpty());
+        Channel.Member shark = channel.getMember("shark").orElseThrow();
+        Assertions.assertEquals("Shark", shark.getNick());
+        Assertions.assertEquals('v', shark.getModes().first().getChar());
+        Assertions.assertEquals("Shark", shark.getUser().orElseThrow().getNick());
+        Assertions.assertEquals(List.of("#meow"), List.copyOf(this.actorTracker.getTrackedUser("Shark").orElseThrow().getChannels()));
+        Assertions.assertEquals(3, channel.getMembers().size());
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
+     * Tests a NAMES reply listing a user already tracked from another
+     * channel updating their channels.
+     */
+    @Test
+    public void testNamesUpdatesTrackedUserChannels() {
+        this.joinSelfWho(false);
+        this.fireLine(":Cat!~cat@cat.test JOIN #meow");
+        Assertions.assertFalse(this.actorTracker.getTrackedUser("Cat").orElseThrow().getChannels().contains("#purr"));
+        this.fireLine(":KITTEH!kitteh@meow.test JOIN #purr");
+        this.fireLine(":irc.network 353 Kitteh = #purr :Kitteh @Cat");
+        this.fireLine(":irc.network 366 Kitteh #purr :End of /NAMES list.");
+        Assertions.assertTrue(this.actorTracker.getTrackedUser("Cat").orElseThrow().getChannels().contains("#purr"));
+        Assertions.assertTrue(this.actorTracker.getTrackedChannel("#purr").orElseThrow().getMember("Cat").orElseThrow().getUser().isPresent());
+    }
+
+    /**
+     * Tests a member known only from NAMES getting their user once tracked.
+     */
+    @Test
+    public void testMemberGetsUserWhenTracked() {
+        this.joinSelfWho(false);
+        this.fireLine(":irc.network 353 Kitteh = #meow :Kitteh Cat");
+        Assertions.assertTrue(this.actorTracker.getTrackedChannel("#meow").orElseThrow().getMember("Cat").orElseThrow().getUser().isEmpty());
+        this.fireLine(":irc.network 352 Kitteh #meow ~cat cat.test irc.cat Cat H :0 Cat Person");
+        Assertions.assertEquals("cat.test", this.actorTracker.getTrackedChannel("#meow").orElseThrow().getMember("Cat").orElseThrow().getUser().orElseThrow().getHost());
+    }
 }

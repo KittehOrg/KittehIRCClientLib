@@ -205,10 +205,10 @@ public class DefaultClient implements Client.WithManagement {
     private final HashMap<String, BatchReferenceTag> batchHold = new HashMap<>();
     private final HashMap<String, BatchReferenceTag> nestedBatchHold = new HashMap<>();
     private final InputProcessor processor;
-    private ServerInfo.WithManagement serverInfo;
+    private volatile ServerInfo.WithManagement serverInfo;
 
     private String goalNick;
-    private String currentNick;
+    private volatile String currentNick;
     private volatile @Nullable String account;
     private String requestedNick;
 
@@ -234,7 +234,7 @@ public class DefaultClient implements Client.WithManagement {
 
     private DefaultMessageMap defaultMessageMap;
 
-    private Map<Character, ModeStatus<UserMode>> userModes;
+    private volatile @Nullable Map<Character, ModeStatus<UserMode>> userModes;
     private StsMachine stsMachine;
 
     private final ClientCommands commands = new ClientCommands();
@@ -248,7 +248,7 @@ public class DefaultClient implements Client.WithManagement {
 
     private final String name;
     private final InetSocketAddress bindAddress;
-    private HostWithPort serverAddress;
+    private volatile HostWithPort serverAddress;
     private final HostWithPort proxyAddress;
     private final ProxyType proxyType;
     private final String serverPassword;
@@ -566,7 +566,8 @@ public class DefaultClient implements Client.WithManagement {
 
     @Override
     public @NonNull Optional<ModeStatusList<UserMode>> getUserModes() {
-        return (this.userModes == null) ? Optional.empty() : Optional.of(DefaultModeStatusList.of(this.userModes.values()));
+        Map<Character, ModeStatus<UserMode>> modes = this.userModes;
+        return (modes == null) ? Optional.empty() : Optional.of(DefaultModeStatusList.of(modes.values()));
     }
 
     @Override
@@ -1057,7 +1058,7 @@ public class DefaultClient implements Client.WithManagement {
 
     @Override
     public void setUserModes(@NonNull ModeStatusList<UserMode> userModes) {
-        this.userModes = new HashMap<>(userModes.getAll().stream().collect(Collectors.toMap(modeStatus -> modeStatus.getMode().getChar(), Function.identity())));
+        this.userModes = Collections.unmodifiableMap(userModes.getAll().stream().collect(Collectors.toMap(modeStatus -> modeStatus.getMode().getChar(), Function.identity())));
     }
 
     @Override
@@ -1071,16 +1072,16 @@ public class DefaultClient implements Client.WithManagement {
 
     @Override
     public void updateUserModes(@NonNull ModeStatusList<UserMode> userModes) {
-        if (this.userModes == null) {
-            this.userModes = new HashMap<>();
-        }
+        Map<Character, ModeStatus<UserMode>> current = this.userModes;
+        Map<Character, ModeStatus<UserMode>> modes = (current == null) ? new HashMap<>() : new HashMap<>(current);
         for (ModeStatus<UserMode> status : userModes.getAll()) {
             if (status.getAction() == ModeStatus.Action.ADD) {
-                this.userModes.put(status.getMode().getChar(), status);
+                modes.put(status.getMode().getChar(), status);
             } else {
-                this.userModes.remove(status.getMode().getChar());
+                modes.remove(status.getMode().getChar());
             }
         }
+        this.userModes = Collections.unmodifiableMap(modes);
     }
 
     @Override

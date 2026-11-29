@@ -40,8 +40,8 @@ import java.util.concurrent.ConcurrentHashMap;
 public class DefaultCapabilityManager implements CapabilityManager.WithManagement {
     private final Client client;
     private final Map<String, CapabilityState> capabilities = new ConcurrentHashMap<>();
-    private List<CapabilityState> supportedCapabilities = new ArrayList<>();
-    private boolean negotiating = true;
+    private volatile List<CapabilityState> supportedCapabilities = List.of();
+    private volatile boolean negotiating = true;
 
     /**
      * Constructs the capability manager.
@@ -97,7 +97,7 @@ public class DefaultCapabilityManager implements CapabilityManager.WithManagemen
 
     @Override
     public void setSupportedCapabilities(@NonNull List<CapabilityState> capabilityStates) {
-        this.supportedCapabilities = new ArrayList<>(capabilityStates);
+        this.supportedCapabilities = List.copyOf(capabilityStates);
     }
 
     @Override

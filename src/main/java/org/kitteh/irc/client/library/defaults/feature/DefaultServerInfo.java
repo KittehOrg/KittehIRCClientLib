@@ -59,9 +59,9 @@ public class DefaultServerInfo implements ServerInfo.WithManagement {
     private final List<ChannelMode> customChannelModes = new CopyOnWriteArrayList<>();
     private final List<Character> defaultChannelPrefixes = Arrays.asList('#', '&');
     private final List<ChannelUserMode> defaultChannelUserModes;
-    private List<String> motd;
-    private String address;
-    private String version;
+    private volatile List<String> motd;
+    private volatile String address;
+    private volatile String version;
     private final List<UserMode> userModes = new CopyOnWriteArrayList<>();
     private final List<UserMode> customUserModes = new CopyOnWriteArrayList<>();
 

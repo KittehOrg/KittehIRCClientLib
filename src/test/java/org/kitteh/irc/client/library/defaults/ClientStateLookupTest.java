@@ -8,9 +8,14 @@ import org.kitteh.irc.client.library.Client;
 import org.kitteh.irc.client.library.FakeClient;
 import org.kitteh.irc.client.library.element.Channel;
 import org.kitteh.irc.client.library.element.User;
+import org.kitteh.irc.client.library.defaults.element.mode.DefaultModeInfo;
 import org.kitteh.irc.client.library.element.mode.ChannelMode;
+import org.kitteh.irc.client.library.element.mode.ModeInfo;
 import org.kitteh.irc.client.library.feature.ActorTracker;
 
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -72,5 +77,50 @@ public class ClientStateLookupTest {
         Assertions.assertThrows(IllegalStateException.class, () -> this.client.setModeInfoTracking("#purr", ban, true));
         ChannelMode secret = this.client.getServerInfo().getChannelMode('s').orElseThrow();
         Assertions.assertThrows(IllegalArgumentException.class, () -> this.client.setModeInfoTracking("#meow", secret, true));
+    }
+
+    private void addBan(String mask) {
+        ChannelMode ban = this.client.getServerInfo().getChannelMode('b').orElseThrow();
+        Channel channel = this.client.getChannel("#meow").orElseThrow();
+        this.tracker.trackChannelModeInfo("#meow", true, new DefaultModeInfo(this.client, channel, ban, mask, "op", Instant.now()));
+    }
+
+    /**
+     * Tests a ban seen after tracking starts, before the list arrives,
+     * being added (it used to throw), whether or not a snapshot was built
+     * in between.
+     */
+    @Test
+    public void testModeInfoChangeBeforeListArrives() {
+        ChannelMode ban = this.client.getServerInfo().getChannelMode('b').orElseThrow();
+        this.client.setModeInfoTracking("#meow", ban, true);
+        this.addBan("a!*@*");
+        Assertions.assertEquals(1, this.client.getChannel("#meow").orElseThrow().getModeInfoList(ban).orElseThrow().size());
+
+        this.client.setModeInfoTracking("#meow", ban, false);
+        this.client.getChannel("#meow").orElseThrow(); // Snapshot built while tracking is off
+        this.client.setModeInfoTracking("#meow", ban, true);
+        this.addBan("b!*@*");
+        Assertions.assertEquals(List.of("b!*@*"), this.client.getChannel("#meow").orElseThrow().getModeInfoList(ban).orElseThrow().stream().map(info -> info.getMask().asString()).toList());
+    }
+
+    /**
+     * Tests a ban change making the channel snapshot stale, and the list
+     * given by the ban list listener not being changed afterward.
+     */
+    @Test
+    public void testModeInfoChangeMakesStale() {
+        ChannelMode ban = this.client.getServerInfo().getChannelMode('b').orElseThrow();
+        this.client.setModeInfoTracking("#meow", ban, true);
+        List<ModeInfo> received = new ArrayList<>();
+        this.tracker.setChannelModeInfoList("#meow", 'b', received);
+        Channel before = this.client.getChannel("#meow").orElseThrow();
+        this.addBan("c!*@*");
+        Assertions.assertTrue(before.isStale());
+        Assertions.assertEquals(1, this.client.getChannel("#meow").orElseThrow().getModeInfoList(ban).orElseThrow().size());
+        Assertions.assertTrue(received.isEmpty());
+
+        this.tracker.trackChannelModeInfo("#meow", false, new DefaultModeInfo(this.client, before, ban, "c!*@*", null, null));
+        Assertions.assertTrue(this.client.getChannel("#meow").orElseThrow().getModeInfoList(ban).orElseThrow().isEmpty());
     }
 }
