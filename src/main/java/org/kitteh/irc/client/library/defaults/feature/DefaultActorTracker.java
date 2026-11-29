@@ -46,6 +46,7 @@ import org.kitteh.irc.client.library.element.mode.ModeStatus;
 import org.kitteh.irc.client.library.element.mode.ModeStatusList;
 import org.kitteh.irc.client.library.feature.ActorTracker;
 import org.kitteh.irc.client.library.util.CIKeyMap;
+import org.kitteh.irc.client.library.util.CISet;
 import org.kitteh.irc.client.library.util.ToStringer;
 
 import java.time.Instant;
@@ -57,12 +58,10 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
-import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -199,34 +198,31 @@ public class DefaultActorTracker implements ActorTracker {
                 for (Map.Entry<Character, List<ModeInfo>> entry : this.modeInfoLists.entrySet()) {
                     modeInfoLists.put(entry.getKey(), List.copyOf(entry.getValue()));
                 }
-                Map<String, SortedSet<ChannelUserMode>> newModes = new CIKeyMap<>(DefaultActorTracker.this.client);
                 Optional<ISupportParameter.Prefix> prefix = DefaultActorTracker.this.client.getServerInfo().getISupportParameter("PREFIX", ISupportParameter.Prefix.class);
                 Comparator<ChannelUserMode> comparator = prefix
                         .<Comparator<ChannelUserMode>>map(prefix1 -> Comparator.comparingInt(prefix1.getModes()::indexOf))
                         .orElseGet(() -> Comparator.comparing(ChannelUserMode::getChar));
+                List<Channel.Member> members = new ArrayList<>(this.modes.size());
                 for (Map.Entry<String, Set<ChannelUserMode>> entry : this.modes.entrySet()) {
                     SortedSet<ChannelUserMode> newSet = new TreeSet<>(comparator);
                     newSet.addAll(entry.getValue());
-                    newModes.put(entry.getKey(), newSet);
+                    IrcUser user = DefaultActorTracker.this.trackedUsers.get(entry.getKey());
+                    members.add(new DefaultChannel.DefaultMember(entry.getKey(), newSet, (user == null) ? null : user.snapshot()));
                 }
-                Map<String, User> nickMap = this.modes.keySet().stream()
-                        .map(DefaultActorTracker.this.trackedUsers::get)
-                        .filter(Objects::nonNull)
-                        .map(IrcUser::snapshot)
-                        .collect(Collectors.toMap(User::getNick, Function.identity(), (one, two) -> one, () -> new CIKeyMap<>(DefaultActorTracker.this.client)));
                 return new DefaultChannel(DefaultActorTracker.this.client, this.getName(),
                         new DefaultChannelTopic(IrcChannel.this.topicTime, IrcChannel.this.topic, IrcChannel.this.topicSetter),
-                        channelModes, modeInfoLists, newModes, new ArrayList<>(this.modes.keySet()),
-                        nickMap, new ArrayList<>(nickMap.values()), this.fullListReceived, this.commands);
+                        channelModes, modeInfoLists, members, this.fullListReceived, this.tracked, this.commands);
             });
         }
 
         void trackMode(@NonNull ChannelMode mode, boolean track) {
             if (track && this.trackedModes.add(mode.getChar())) {
+                this.markStale();
                 // Request the mode list (bans, quiets, etc)
                 new ChannelModeCommand(DefaultActorTracker.this.client, this.getName()).add(ModeStatus.Action.ADD, mode).execute();
-            } else if (!track) {
-                this.trackedModes.remove(mode.getChar());
+            } else if (!track && this.trackedModes.remove(mode.getChar())) {
+                this.modeInfoLists.remove(mode.getChar());
+                this.markStale();
             }
         }
 
@@ -340,7 +336,7 @@ public class DefaultActorTracker implements ActorTracker {
         private String host;
         private String nick;
         private String user;
-        private boolean isAway;
+        private @Nullable Boolean isAway;
         private @Nullable Boolean isBot;
         private String operString;
         private String realName;
@@ -432,7 +428,7 @@ public class DefaultActorTracker implements ActorTracker {
         @Override
         @NonNull DefaultUser snapshot() {
             return super.snapshot(() -> {
-                Set<String> chanSet = new HashSet<>();
+                Set<String> chanSet = new CISet(DefaultActorTracker.this.client);
                 for (IrcChannel channel : DefaultActorTracker.this.trackedChannels.values()) {
                     if (channel.modes.containsKey(this.nick)) {
                         chanSet.add(channel.getName());

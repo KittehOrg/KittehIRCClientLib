@@ -24,6 +24,7 @@
 package org.kitteh.irc.client.library.defaults.element;
 
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.kitteh.irc.client.library.Client;
 import org.kitteh.irc.client.library.command.ChannelModeCommand;
 import org.kitteh.irc.client.library.command.KickCommand;
@@ -34,6 +35,7 @@ import org.kitteh.irc.client.library.element.mode.ChannelMode;
 import org.kitteh.irc.client.library.element.mode.ChannelUserMode;
 import org.kitteh.irc.client.library.element.mode.ModeInfo;
 import org.kitteh.irc.client.library.element.mode.ModeStatusList;
+import org.kitteh.irc.client.library.util.CIKeyMap;
 import org.kitteh.irc.client.library.util.Sanity;
 import org.kitteh.irc.client.library.util.ToStringer;
 
@@ -81,13 +83,54 @@ public class DefaultChannel extends DefaultStaleable implements Channel {
         }
     }
 
+    /**
+     * Default channel member.
+     */
+    public static class DefaultMember implements Channel.Member {
+        private final String nick;
+        private final SortedSet<ChannelUserMode> modes;
+        private final @Nullable User user;
+
+        /**
+         * Constructs the member.
+         *
+         * @param nick nick
+         * @param modes channel modes, most powerful first
+         * @param user user, if known
+         */
+        public DefaultMember(@NonNull String nick, @NonNull SortedSet<ChannelUserMode> modes, @Nullable User user) {
+            this.nick = nick;
+            this.modes = Collections.unmodifiableSortedSet(modes);
+            this.user = user;
+        }
+
+        @Override
+        public @NonNull String getNick() {
+            return this.nick;
+        }
+
+        @Override
+        public @NonNull SortedSet<ChannelUserMode> getModes() {
+            return this.modes;
+        }
+
+        @Override
+        public @NonNull Optional<User> getUser() {
+            return Optional.ofNullable(this.user);
+        }
+
+        @Override
+        public @NonNull String toString() {
+            return new ToStringer(this).add("nick", this.nick).add("modes", this.modes).add("user", this.user != null).toString();
+        }
+    }
+
     private final ModeStatusList<ChannelMode> channelModes;
     private final Map<Character, List<ModeInfo>> modeInfoLists;
-    private final Map<String, SortedSet<ChannelUserMode>> modes;
-    private final List<String> names;
-    private final Map<String, User> nickMap;
-    private final List<User> users;
+    private final List<Member> members;
+    private final Map<String, Member> memberMap;
     private final boolean complete;
+    private final boolean joined;
     private final Topic topic;
     private final DefaultChannelCommands commands;
 
@@ -99,29 +142,29 @@ public class DefaultChannel extends DefaultStaleable implements Channel {
      * @param topic topic
      * @param channelModes channel modes
      * @param modeInfoLists modeinfolists
-     * @param modes modes
-     * @param names who is in the channel
-     * @param nickMap map of nicks to Users
-     * @param users users
+     * @param members who is in the channel
      * @param complete true if WHO completed
+     * @param joined true if the client is in the channel
      * @param commands commands object
      */
     public DefaultChannel(Client.@NonNull WithManagement client, @NonNull String name, @NonNull Topic topic,
                           @NonNull ModeStatusList<ChannelMode> channelModes,
                           @NonNull Map<Character, List<ModeInfo>> modeInfoLists,
-                          @NonNull Map<String, SortedSet<ChannelUserMode>> modes, @NonNull List<String> names,
-                          @NonNull Map<String, User> nickMap, @NonNull List<User> users,
-                          boolean complete, @NonNull DefaultChannelCommands commands) {
+                          @NonNull List<Member> members,
+                          boolean complete, boolean joined, @NonNull DefaultChannelCommands commands) {
         super(client, name);
         this.complete = complete;
+        this.joined = joined;
         this.channelModes = channelModes;
         this.topic = topic;
         this.commands = commands;
         this.modeInfoLists = modeInfoLists;
-        this.modes = Collections.unmodifiableMap(modes);
-        this.names = Collections.unmodifiableList(names);
-        this.nickMap = Collections.unmodifiableMap(nickMap);
-        this.users = Collections.unmodifiableList(users);
+        this.members = List.copyOf(members);
+        Map<String, Member> memberMap = new CIKeyMap<>(client);
+        for (Member member : this.members) {
+            memberMap.put(member.getNick(), member);
+        }
+        this.memberMap = Collections.unmodifiableMap(memberMap);
     }
 
     @Override
@@ -148,8 +191,13 @@ public class DefaultChannel extends DefaultStaleable implements Channel {
     }
 
     @Override
-    public @NonNull List<String> getNicknames() {
-        return this.names;
+    public @NonNull List<Member> getMembers() {
+        return this.members;
+    }
+
+    @Override
+    public @NonNull Optional<Member> getMember(@NonNull String nick) {
+        return Optional.ofNullable(this.memberMap.get(Sanity.nullCheck(nick, "Nick")));
     }
 
     @Override
@@ -158,37 +206,13 @@ public class DefaultChannel extends DefaultStaleable implements Channel {
     }
 
     @Override
-    public @NonNull Optional<User> getUser(@NonNull String nick) {
-        Sanity.nullCheck(nick, "Nick");
-        return Optional.ofNullable(this.nickMap.get(nick));
-    }
-
-    @Override
-    public @NonNull Optional<SortedSet<ChannelUserMode>> getUserModes(@NonNull String nick) {
-        Sanity.nullCheck(nick, "Nick");
-        return Optional.ofNullable(this.modes.get(nick));
-    }
-
-    @Override
-    public @NonNull List<User> getUsers() {
-        return this.users;
-    }
-
-    @Override
     public boolean hasCompleteUserData() {
         return this.complete;
     }
 
     @Override
-    public void setModeInfoTracking(@NonNull ChannelMode mode, boolean track) {
-        Sanity.nullCheck(mode, "Mode");
-        Sanity.truthiness(mode.getType() == ChannelMode.Type.A_MASK, "Mode type must be A, found " + mode.getType());
-        Sanity.truthiness((mode.getChar() == 'b') || (mode.getChar() == 'e') || (mode.getChar() == 'I') || (mode.getChar() == 'q'), "Only modes b, e, I, and q supported");
-        Optional<Channel> channel = this.getClient().getActorTracker().getTrackedChannel(this.getName());
-        if (channel.isEmpty()) {
-            throw new IllegalStateException("Not currently in channel " + this.getName());
-        }
-        this.getClient().getActorTracker().trackChannelMode(channel.get().getName(), mode, track);
+    public boolean isJoined() {
+        return this.joined;
     }
 
     @Override
@@ -204,6 +228,6 @@ public class DefaultChannel extends DefaultStaleable implements Channel {
 
     @Override
     public @NonNull String toString() {
-        return new ToStringer(this).add("client", this.getClient()).add("name", this.getName()).add("complete", this.complete).add("users", this.users.size()).toString();
+        return new ToStringer(this).add("client", this.getClient()).add("name", this.getName()).add("joined", this.joined).add("complete", this.complete).add("members", this.members.size()).toString();
     }
 }

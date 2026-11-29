@@ -89,7 +89,7 @@ public interface ActorTracker extends Resettable {
      * @return the user's modes, empty if the channel isn't tracked or the user isn't in it
      */
     default @NonNull Set<ChannelUserMode> getChannelUserModes(@NonNull String channel, @NonNull String nick) {
-        return this.getTrackedChannel(channel).flatMap(ch -> ch.getUserModes(nick)).<Set<ChannelUserMode>>map(Set::copyOf).orElse(Set.of());
+        return this.getTrackedChannel(channel).flatMap(ch -> ch.getMember(nick)).<Set<ChannelUserMode>>map(member -> Set.copyOf(member.getModes())).orElse(Set.of());
     }
 
     /**

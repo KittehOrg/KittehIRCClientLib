@@ -27,6 +27,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.kitteh.irc.client.library.Client;
 import org.kitteh.irc.client.library.element.User;
+import org.kitteh.irc.client.library.util.CISet;
 import org.kitteh.irc.client.library.util.ToStringer;
 
 import java.util.Collections;
@@ -41,7 +42,7 @@ public class DefaultUser extends DefaultStaleable implements User {
     private final String awayMessage;
     private final Set<String> channels;
     private final String host;
-    private final boolean isAway;
+    private final Boolean isAway;
     private final Boolean isBot;
     private final String nick;
     private final String operString;
@@ -59,15 +60,16 @@ public class DefaultUser extends DefaultStaleable implements User {
      * @param nick nick
      * @param user user string (ident)
      * @param host host
-     * @param isAway true if away
+     * @param isAway true if away, false if not, null if unknown
      * @param operString oper info, if known
      * @param realName real name, if known
      * @param server server info, if known
-     * @param channels channels they are in
+     * @param channels channels they are in, a case-insensitive set
+     * such as {@link CISet}
      * @param isBot true if a bot, false if not, null if unknown
      */
     public DefaultUser(Client.@NonNull WithManagement client, @NonNull String name, @Nullable String account, @Nullable String awayMessage,
-                       @NonNull String nick, @NonNull String user, @NonNull String host, boolean isAway,
+                       @NonNull String nick, @NonNull String user, @NonNull String host, @Nullable Boolean isAway,
                        @Nullable String operString, @Nullable String realName, @Nullable String server, @NonNull Set<String> channels, @Nullable Boolean isBot) {
         super(client, name);
         this.account = account;
@@ -144,8 +146,8 @@ public class DefaultUser extends DefaultStaleable implements User {
     }
 
     @Override
-    public boolean isAway() {
-        return this.isAway;
+    public @NonNull Optional<Boolean> isAway() {
+        return Optional.ofNullable(this.isAway);
     }
 
     @Override

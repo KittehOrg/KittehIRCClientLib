@@ -12,6 +12,7 @@ import org.kitteh.irc.client.library.defaults.feature.SimpleDefaultMessageMap;
 import org.kitteh.irc.client.library.element.Channel;
 import org.kitteh.irc.client.library.element.MessageReceiver;
 import org.kitteh.irc.client.library.element.User;
+import org.kitteh.irc.client.library.element.mode.ChannelMode;
 import org.kitteh.irc.client.library.element.mode.ModeStatusList;
 import org.kitteh.irc.client.library.element.mode.UserMode;
 import org.kitteh.irc.client.library.feature.ActorTracker;
@@ -402,6 +403,11 @@ public class FakeClient implements Client.WithManagement {
     }
 
     @Override
+    public @NonNull Optional<User> getUser(@NonNull String nick) {
+        return Optional.empty();
+    }
+
+    @Override
     public @NonNull Optional<ModeStatusList<UserMode>> getUserModes() {
         return Optional.empty();
     }
@@ -413,6 +419,11 @@ public class FakeClient implements Client.WithManagement {
 
     @Override
     public void knockChannel(@NonNull String channelName, @Nullable String message) {
+
+    }
+
+    @Override
+    public void setModeInfoTracking(@NonNull String channel, @NonNull ChannelMode mode, boolean track) {
 
     }
 

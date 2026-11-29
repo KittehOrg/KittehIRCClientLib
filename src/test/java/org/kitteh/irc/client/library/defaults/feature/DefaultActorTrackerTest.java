@@ -45,7 +45,7 @@ public class DefaultActorTrackerTest {
         Assertions.assertEquals("Kitteh", channel.getUser("KITTEH").orElseThrow().getNick());
         Assertions.assertEquals("Kat[]", channel.getUser("kat[]").orElseThrow().getNick());
         Assertions.assertTrue(channel.getUser("kat{}").isEmpty());
-        Assertions.assertTrue(channel.getUserModes("KITTEH").isPresent());
+        Assertions.assertTrue(channel.getMember("KITTEH").isPresent());
 
         this.caseMapping = CaseMapping.RFC1459;
         Assertions.assertEquals("Kat[]", channel.getUser("KAT{}").orElseThrow().getNick());

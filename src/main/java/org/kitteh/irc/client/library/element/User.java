@@ -24,6 +24,7 @@
 package org.kitteh.irc.client.library.element;
 
 import org.jspecify.annotations.NonNull;
+import org.kitteh.irc.client.library.Client;
 import org.kitteh.irc.client.library.feature.CapabilityManager;
 import org.kitteh.irc.client.library.feature.ServerInfo;
 
@@ -53,7 +54,9 @@ public interface User extends MessageReceiver, Staleable {
     @NonNull Optional<String> getAwayMessage();
 
     /**
-     * Gets the user's channels.
+     * Gets the names of the channels this user is known to be in. The set
+     * compares names using the server's case mapping, so {@code
+     * contains("#Kitteh")} finds {@code #kitteh}.
      *
      * @return channel names the user is in
      */
@@ -106,11 +109,27 @@ public interface User extends MessageReceiver, Staleable {
     @NonNull String getUserString();
 
     /**
-     * Gets if the user is away.
+     * Gets the latest snapshot of this user, looked up by nick.
      *
-     * @return true if away
+     * @return an updated snapshot if a user with this nick is currently
+     * tracked by the client
+     * @see Client#getUser(String)
      */
-    boolean isAway();
+    default @NonNull Optional<User> getLatest() {
+        return this.getClient().getUser(this.getNick());
+    }
+
+    /**
+     * Gets if the user is away. Known from a WHO reply or a WHOIS, from
+     * AWAY messages (IRCv3 away-notify), and, with away-notify enabled,
+     * for a user seen joining a channel (who would otherwise be followed
+     * by an AWAY). Without away-notify, a value from WHO isn't updated
+     * until the next WHO.
+     *
+     * @return true if away, false if known to not be away, empty if unknown
+     * @see #getAwayMessage()
+     */
+    @NonNull Optional<Boolean> isAway();
 
     /**
      * Gets if the user is marked as a bot (IRCv3 bot-mode). Known from the

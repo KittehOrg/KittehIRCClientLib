@@ -28,6 +28,7 @@ import org.jspecify.annotations.Nullable;
 import org.kitteh.irc.client.library.Client;
 import org.kitteh.irc.client.library.element.ISupportParameter;
 import org.kitteh.irc.client.library.element.WhoisData;
+import org.kitteh.irc.client.library.util.CISet;
 import org.kitteh.irc.client.library.util.Sanity;
 import org.kitteh.irc.client.library.util.ToStringer;
 
@@ -252,7 +253,9 @@ public class DefaultWhoisData implements WhoisData {
                             @Nullable String operatorInformation, @Nullable Long idleTime, @Nullable Long signOnTime, @Nullable String awayMessage, @Nullable Boolean bot) {
         this.client = client;
         this.account = account;
-        this.channels = Set.copyOf(channels);
+        CISet channelSet = new CISet(client);
+        channelSet.addAll(channels);
+        this.channels = Collections.unmodifiableSet(channelSet);
         this.name = nick + '!' + userString + '@' + host;
         this.nick = nick;
         this.userString = userString;
@@ -311,8 +314,8 @@ public class DefaultWhoisData implements WhoisData {
     }
 
     @Override
-    public boolean isAway() {
-        return this.away;
+    public @NonNull Optional<Boolean> isAway() {
+        return Optional.of(this.away);
     }
 
     @Override

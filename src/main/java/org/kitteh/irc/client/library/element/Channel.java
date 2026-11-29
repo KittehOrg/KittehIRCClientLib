@@ -33,9 +33,7 @@ import org.kitteh.irc.client.library.element.mode.ChannelMode;
 import org.kitteh.irc.client.library.element.mode.ChannelUserMode;
 import org.kitteh.irc.client.library.element.mode.ModeInfo;
 import org.kitteh.irc.client.library.element.mode.ModeStatusList;
-import org.kitteh.irc.client.library.event.channel.ChannelModeInfoListEvent;
 import org.kitteh.irc.client.library.event.channel.ChannelUsersUpdatedEvent;
-import org.kitteh.irc.client.library.event.channel.RequestedChannelJoinCompleteEvent;
 import org.kitteh.irc.client.library.util.Sanity;
 
 import java.time.Instant;
@@ -100,6 +98,35 @@ public interface Channel extends MessageReceiver, Staleable {
     }
 
     /**
+     * A user's membership of the channel.
+     */
+    interface Member {
+        /**
+         * Gets the member's nick.
+         *
+         * @return nick
+         */
+        @NonNull String getNick();
+
+        /**
+         * Gets the member's channel modes (op, voice, etc.).
+         *
+         * @return modes the member is known to have, empty if none
+         */
+        @NonNull SortedSet<ChannelUserMode> getModes();
+
+        /**
+         * Gets the member's user information. A member known only from the
+         * NAMES reply has none until the server sends it, such as in the WHO
+         * reply after joining.
+         *
+         * @return the user, if known
+         * @see Channel#hasCompleteUserData()
+         */
+        @NonNull Optional<User> getUser();
+    }
+
+    /**
      * Gets the latest snapshot of this channel.
      *
      * @return an updated snapshot if the channel is currently tracked by
@@ -112,6 +139,7 @@ public interface Channel extends MessageReceiver, Staleable {
     /**
      * Gets the tracked mode info for the channel, if tracked.
      *
+     * @see Client#setModeInfoTracking(String, ChannelMode, boolean)
      * @param mode type A mode to acquire
      * @return list of mode info if tracked, empty if not tracked
      * @throws IllegalArgumentException for null or non-type-A mode
@@ -126,12 +154,44 @@ public interface Channel extends MessageReceiver, Staleable {
     @NonNull ModeStatusList<ChannelMode> getModes();
 
     /**
-     * Gets the nicknames of users in the channel, if the client is in the
-     * channel.
+     * Gets the members of the channel, if the client is in the channel.
+     * Every member known from NAMES or WHO is listed, even before the
+     * server has sent their full user information.
+     *
+     * @return members of the channel
+     * @see #hasCompleteUserData()
+     */
+    @NonNull List<Member> getMembers();
+
+    /**
+     * Gets a member of the channel by nick.
+     *
+     * @param nick member's nick
+     * @return the member, if in the channel
+     * @throws IllegalArgumentException if nick is null
+     */
+    @NonNull Optional<Member> getMember(@NonNull String nick);
+
+    /**
+     * Gets a user's membership of the channel.
+     *
+     * @param user user
+     * @return the member, if in the channel
+     * @throws IllegalArgumentException if user is null
+     */
+    default @NonNull Optional<Member> getMember(@NonNull User user) {
+        return this.getMember(Sanity.nullCheck(user, "User").getNick());
+    }
+
+    /**
+     * Gets the nicknames of the members of the channel.
      *
      * @return nicks in the channel
+     * @see #getMembers()
      */
-    @NonNull List<String> getNicknames();
+    default @NonNull List<String> getNicknames() {
+        return this.getMembers().stream().map(Member::getNick).toList();
+    }
 
     /**
      * Gets the channel's topic.
@@ -141,47 +201,30 @@ public interface Channel extends MessageReceiver, Staleable {
     @NonNull Topic getTopic();
 
     /**
-     * Gets a user by their nick, if they are known to the client. Note that
-     * the server may not have sent the User data over, while the nickname
-     * may be known to the channel. The nick is matched using the server's
+     * Gets a user by their nick, if they are in the channel and their user
+     * information is known. The nick is matched using the server's
      * {@link org.kitteh.irc.client.library.feature.CaseMapping}.
      *
      * @param nick user's nick
      * @return the user object, if known
      * @throws IllegalArgumentException if nick is null
-     * @see #hasCompleteUserData()
-     * @see ChannelUsersUpdatedEvent
+     * @see #getMember(String)
      */
-    @NonNull Optional<User> getUser(@NonNull String nick);
+    default @NonNull Optional<User> getUser(@NonNull String nick) {
+        return this.getMember(nick).flatMap(Member::getUser);
+    }
 
     /**
-     * Gets all Users known to be in the channel. Note that the server may
-     * not have sent all User data over, while the nickname may be known to
-     * the channel. If you just want a list of nicknames, see {@link
-     * #getNicknames()}.
+     * Gets the users of the members whose user information is known. This
+     * can be shorter than {@link #getMembers()} until {@link
+     * #hasCompleteUserData()} is true.
      *
      * @return users in the channel
-     * @see #hasCompleteUserData()
+     * @see #getMembers()
      * @see ChannelUsersUpdatedEvent
      */
-    @NonNull List<User> getUsers();
-
-    /**
-     * Gets the user modes of a given nickname in the channel.
-     *
-     * @param nick user's nick
-     * @return a set of modes the user is known to have, if the user is known
-     */
-    @NonNull Optional<SortedSet<ChannelUserMode>> getUserModes(@NonNull String nick);
-
-    /**
-     * Gets the user modes of a given user in the channel.
-     *
-     * @param user user
-     * @return a set of modes the user is known to have, if the user is known
-     */
-    default @NonNull Optional<SortedSet<ChannelUserMode>> getUserModes(@NonNull User user) {
-        return this.getUserModes(Sanity.nullCheck(user, "User").getNick());
+    default @NonNull List<User> getUsers() {
+        return this.getMembers().stream().map(Member::getUser).flatMap(Optional::stream).toList();
     }
 
     /**
@@ -192,6 +235,15 @@ public interface Channel extends MessageReceiver, Staleable {
      * @see ChannelUsersUpdatedEvent
      */
     boolean hasCompleteUserData();
+
+    /**
+     * Gets if the client was in this channel when this snapshot was
+     * created. A channel acquired by name without being in it, such as
+     * the target of an invite, is not joined, and has no members.
+     *
+     * @return true if the client is in the channel
+     */
+    boolean isJoined();
 
     /**
      * Joins the channel.
@@ -256,21 +308,6 @@ public interface Channel extends MessageReceiver, Staleable {
     default void part(@NonNull String reason) {
         this.getClient().removeChannel(this.getName(), reason);
     }
-
-    /**
-     * Sets whether a particular type A mode should be tracked for this
-     * channel, and sends a request for the full list. Currently supports
-     * modes b, e, I, and q. The best time to request this would be in
-     * {@link RequestedChannelJoinCompleteEvent} to ensure it's always set.
-     *
-     * @param mode mode to track
-     * @param track true to track, false to stop tracking
-     * @throws IllegalArgumentException for null or non-type-A mode or
-     * non-supported type A mode
-     * @throws IllegalStateException if not in channel
-     * @see ChannelModeInfoListEvent
-     */
-    void setModeInfoTracking(@NonNull ChannelMode mode, boolean track);
 
     /**
      * Attempts to set the topic of the channel.

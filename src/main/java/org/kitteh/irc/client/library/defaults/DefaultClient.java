@@ -43,6 +43,7 @@ import org.kitteh.irc.client.library.element.Actor;
 import org.kitteh.irc.client.library.element.Channel;
 import org.kitteh.irc.client.library.element.MessageTag;
 import org.kitteh.irc.client.library.element.User;
+import org.kitteh.irc.client.library.element.mode.ChannelMode;
 import org.kitteh.irc.client.library.element.mode.ModeStatus;
 import org.kitteh.irc.client.library.element.mode.ModeStatusList;
 import org.kitteh.irc.client.library.element.mode.UserMode;
@@ -554,6 +555,11 @@ public class DefaultClient implements Client.WithManagement {
     }
 
     @Override
+    public @NonNull Optional<User> getUser(@NonNull String nick) {
+        return this.actorTracker.getTrackedUser(Sanity.nullCheck(nick, "Nick"));
+    }
+
+    @Override
     public @NonNull Optional<ModeStatusList<UserMode>> getUserModes() {
         return (this.userModes == null) ? Optional.empty() : Optional.of(DefaultModeStatusList.of(this.userModes.values()));
     }
@@ -571,6 +577,17 @@ public class DefaultClient implements Client.WithManagement {
         } else {
             this.sendRawLine("KNOCK " + channelName + " :" + Sanity.safeMessageCheck(message, "Knock message"));
         }
+    }
+
+    @Override
+    public void setModeInfoTracking(@NonNull String channel, @NonNull ChannelMode mode, boolean track) {
+        Sanity.nullCheck(channel, "Channel");
+        Sanity.nullCheck(mode, "Mode");
+        Sanity.truthiness(mode.getType() == ChannelMode.Type.A_MASK, "Mode type must be A, found " + mode.getType());
+        Sanity.truthiness((mode.getChar() == 'b') || (mode.getChar() == 'e') || (mode.getChar() == 'I') || (mode.getChar() == 'q'), "Only modes b, e, I, and q supported");
+        Channel tracked = this.actorTracker.getTrackedChannel(channel)
+                .orElseThrow(() -> new IllegalStateException("Not currently in channel " + channel));
+        this.actorTracker.trackChannelMode(tracked.getName(), mode, track);
     }
 
     @Override

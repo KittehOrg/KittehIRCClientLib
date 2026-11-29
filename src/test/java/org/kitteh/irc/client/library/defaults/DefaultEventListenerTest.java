@@ -24,6 +24,7 @@ import org.kitteh.irc.client.library.element.mode.ChannelMode;
 import org.kitteh.irc.client.library.element.mode.ModeStatusList;
 import org.kitteh.irc.client.library.element.mode.ChannelUserMode;
 import org.kitteh.irc.client.library.event.channel.ChannelInviteEvent;
+import org.kitteh.irc.client.library.event.channel.ChannelJoinEvent;
 import org.kitteh.irc.client.library.event.channel.ChannelModeEvent;
 import org.kitteh.irc.client.library.event.channel.ChannelTargetedMessageEvent;
 import org.kitteh.irc.client.library.event.channel.ChannelUsersUpdatedEvent;
@@ -1221,10 +1222,10 @@ public class DefaultEventListenerTest {
         Assertions.assertEquals("Cat Person", cat.getRealName().orElseThrow());
         Assertions.assertEquals("cat.test", cat.getHost());
         Assertions.assertEquals("irc.cat", cat.getServer().orElseThrow());
-        Assertions.assertTrue(cat.isAway());
+        Assertions.assertTrue(cat.isAway().orElseThrow());
         Assertions.assertEquals("*", cat.getOperatorInformation().orElseThrow());
         Channel channel = this.actorTracker.getTrackedChannel("#meow").orElseThrow();
-        Assertions.assertEquals('o', channel.getUserModes("Cat").orElseThrow().first().getChar());
+        Assertions.assertEquals('o', channel.getMember("Cat").orElseThrow().getModes().first().getChar());
         Assertions.assertTrue(channel.hasCompleteUserData());
         Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ChannelUsersUpdatedEvent.class, e -> e.getSource().size() == 2)));
         Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
@@ -1238,7 +1239,7 @@ public class DefaultEventListenerTest {
         this.joinSelfWho(false);
         this.fireLine(":irc.network 352 Kitteh #meow ~cat cat.test irc.cat Cat G :0 Cat Person");
         this.fireLine(":irc.network 352 Kitteh #meow ~cat cat.test irc.cat Cat H :0 Cat Person");
-        Assertions.assertFalse(this.actorTracker.getTrackedUser("Cat").orElseThrow().isAway());
+        Assertions.assertFalse(this.actorTracker.getTrackedUser("Cat").orElseThrow().isAway().orElseThrow());
     }
 
     /**
@@ -1250,11 +1251,11 @@ public class DefaultEventListenerTest {
         this.fireLine(":Cat!~cat@cat.test JOIN #meow");
         this.fireLine(":Cat!~cat@cat.test AWAY :gone");
         User cat = this.actorTracker.getTrackedUser("Cat").orElseThrow();
-        Assertions.assertTrue(cat.isAway());
+        Assertions.assertTrue(cat.isAway().orElseThrow());
         Assertions.assertEquals("gone", cat.getAwayMessage().orElseThrow());
         this.fireLine(":Cat!~cat@cat.test AWAY");
         cat = this.actorTracker.getTrackedUser("Cat").orElseThrow();
-        Assertions.assertFalse(cat.isAway());
+        Assertions.assertFalse(cat.isAway().orElseThrow());
         Assertions.assertTrue(cat.getAwayMessage().isEmpty());
     }
 
@@ -1266,7 +1267,7 @@ public class DefaultEventListenerTest {
         this.joinSelfWho(false);
         Mockito.when(this.client.getNick()).thenReturn("Kitteh");
         this.fireLine(":irc.network 306 Kitteh :You have been marked as being away");
-        Assertions.assertTrue(this.actorTracker.getTrackedUser("Kitteh").orElseThrow().isAway());
+        Assertions.assertTrue(this.actorTracker.getTrackedUser("Kitteh").orElseThrow().isAway().orElseThrow());
         Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ClientAwayStatusChangeEvent.class, ClientAwayStatusChangeEvent::isNowAway)));
 
         // An echoed AWAY (e.g. Ergo) supplies the message, which a repeated 306 keeps
@@ -1276,7 +1277,7 @@ public class DefaultEventListenerTest {
 
         this.fireLine(":irc.network 305 Kitteh :You are no longer marked as being away");
         User self = this.actorTracker.getTrackedUser("Kitteh").orElseThrow();
-        Assertions.assertFalse(self.isAway());
+        Assertions.assertFalse(self.isAway().orElseThrow());
         Assertions.assertTrue(self.getAwayMessage().isEmpty());
         Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ClientAwayStatusChangeEvent.class, e -> !e.isNowAway())));
         Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
@@ -1432,7 +1433,7 @@ public class DefaultEventListenerTest {
 
     private String userModes(String nick) {
         StringBuilder builder = new StringBuilder();
-        this.actorTracker.getTrackedChannel("#meow").orElseThrow().getUserModes(nick).orElseThrow().forEach(mode -> builder.append(mode.getChar()));
+        this.actorTracker.getTrackedChannel("#meow").orElseThrow().getMember(nick).orElseThrow().getModes().forEach(mode -> builder.append(mode.getChar()));
         return builder.toString();
     }
 
@@ -1471,13 +1472,13 @@ public class DefaultEventListenerTest {
         User cat = this.actorTracker.getTrackedUser("Cat").orElseThrow();
         Assertions.assertEquals("Cat Person", cat.getRealName().orElseThrow());
         Assertions.assertEquals("catacct", cat.getAccount().orElseThrow());
-        Assertions.assertTrue(cat.isAway());
+        Assertions.assertTrue(cat.isAway().orElseThrow());
         User dog = this.actorTracker.getTrackedUser("Dog").orElseThrow();
         Assertions.assertTrue(dog.getAccount().isEmpty());
-        Assertions.assertFalse(dog.isAway());
+        Assertions.assertFalse(dog.isAway().orElseThrow());
         Channel channel = this.actorTracker.getTrackedChannel("#meow").orElseThrow();
-        Assertions.assertEquals('v', channel.getUserModes("Cat").orElseThrow().first().getChar());
-        Assertions.assertTrue(channel.getUserModes("Dog").orElseThrow().isEmpty());
+        Assertions.assertEquals('v', channel.getMember("Cat").orElseThrow().getModes().first().getChar());
+        Assertions.assertTrue(channel.getMember("Dog").orElseThrow().getModes().isEmpty());
         Assertions.assertTrue(channel.hasCompleteUserData());
         Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(ChannelUsersUpdatedEvent.class, e -> e.getSource().size() == 3)));
         Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
@@ -1680,7 +1681,7 @@ public class DefaultEventListenerTest {
         Assertions.assertEquals("*", this.actorTracker.getTrackedUser("Cat").orElseThrow().getOperatorInformation().orElseThrow());
         this.fireLine(":irc.network 352 Kitteh #meow ~cat cat.test irc.cat Cat H@ :0 Cat Person");
         Assertions.assertTrue(this.actorTracker.getTrackedUser("Cat").orElseThrow().getOperatorInformation().isEmpty());
-        Assertions.assertEquals('o', this.actorTracker.getTrackedChannel("#meow").orElseThrow().getUserModes("Cat").orElseThrow().first().getChar());
+        Assertions.assertEquals('o', this.actorTracker.getTrackedChannel("#meow").orElseThrow().getMember("Cat").orElseThrow().getModes().first().getChar());
     }
 
     /**
@@ -1828,10 +1829,111 @@ public class DefaultEventListenerTest {
         this.joinSelfWho(true);
         this.fireLine(":irc.network 354 Kitteh 333 #meow ~cat cat.test irc.cat Cat GrsB*@ catacct :Cat Person");
         User cat = this.actorTracker.getTrackedUser("Cat").orElseThrow();
-        Assertions.assertTrue(cat.isAway());
+        Assertions.assertTrue(cat.isAway().orElseThrow());
         Assertions.assertEquals("*", cat.getOperatorInformation().orElseThrow());
-        Assertions.assertEquals('o', this.actorTracker.getTrackedChannel("#meow").orElseThrow().getUserModes("Cat").orElseThrow().first().getChar());
+        Assertions.assertEquals('o', this.actorTracker.getTrackedChannel("#meow").orElseThrow().getMember("Cat").orElseThrow().getModes().first().getChar());
         this.fireLine(":irc.network 354 Kitteh 333 #meow ~cat cat.test irc.cat Cat Hrs@ catacct :Cat Person");
         Assertions.assertTrue(this.actorTracker.getTrackedUser("Cat").orElseThrow().getOperatorInformation().isEmpty());
+    }
+
+    /**
+     * Tests members known only from NAMES being listed with their modes but
+     * no user, and member lookup following the case mapping.
+     */
+    @Test
+    public void testMembersFromNames() {
+        this.joinSelfWho(false);
+        this.fireLine(":irc.network 353 Kitteh = #meow :@Cat +Dog Kitteh");
+        this.fireLine(":irc.network 366 Kitteh #meow :End of /NAMES list.");
+        Channel channel = this.actorTracker.getTrackedChannel("#meow").orElseThrow();
+        Assertions.assertEquals(3, channel.getMembers().size());
+        Channel.Member cat = channel.getMember("CAT").orElseThrow();
+        Assertions.assertEquals("Cat", cat.getNick());
+        Assertions.assertEquals('o', cat.getModes().first().getChar());
+        Assertions.assertTrue(cat.getUser().isEmpty());
+        Assertions.assertEquals('v', channel.getMember("dog").orElseThrow().getModes().first().getChar());
+        Assertions.assertTrue(channel.getMember("Kitteh").orElseThrow().getUser().isPresent());
+        Assertions.assertTrue(channel.getMember("Fish").isEmpty());
+        Assertions.assertEquals(1, channel.getUsers().size());
+        Assertions.assertTrue("Kitteh".equalsIgnoreCase(channel.getUsers().getFirst().getNick()));
+        Assertions.assertEquals(3, channel.getNicknames().size());
+
+        // WHO fills in the user
+        this.fireLine(":irc.network 352 Kitteh #meow ~cat cat.test irc.cat Cat H@ :0 Cat Person");
+        this.fireLine(":irc.network 315 Kitteh #meow :End of WHO list");
+        channel = this.actorTracker.getTrackedChannel("#meow").orElseThrow();
+        Assertions.assertEquals("cat.test", channel.getMember("Cat").orElseThrow().getUser().orElseThrow().getHost());
+        Assertions.assertEquals("cat.test", channel.getUser("cat").orElseThrow().getHost());
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
+     * Tests a user's channel names comparing using the case mapping.
+     */
+    @Test
+    public void testUserChannelsCaseInsensitive() {
+        this.joinSelfWho(false);
+        this.fireLine(":Cat!~cat@cat.test JOIN #meow");
+        User cat = this.actorTracker.getTrackedUser("Cat").orElseThrow();
+        Assertions.assertTrue(cat.getChannels().contains("#MEOW"));
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> cat.getChannels().add("#purr"));
+    }
+
+    /**
+     * Tests away status being unknown for a joining user without away-notify.
+     */
+    @Test
+    public void testAwayUnknownWithoutAwayNotify() {
+        this.joinSelfWho(false);
+        this.fireLine(":Cat!~cat@cat.test JOIN #meow");
+        Assertions.assertTrue(this.actorTracker.getTrackedUser("Cat").orElseThrow().isAway().isEmpty());
+        Assertions.assertTrue(this.actorTracker.getTrackedUser("Kitteh").orElseThrow().isAway().isEmpty());
+    }
+
+    /**
+     * Tests a joining user being known to not be away with away-notify,
+     * since an AWAY would follow the JOIN if they were, but not ourselves.
+     */
+    @Test
+    public void testAwayKnownOnJoinWithAwayNotify() {
+        Mockito.when(this.capabilityManager.getCapability(CapabilityManager.Defaults.AWAY_NOTIFY)).thenReturn(Optional.of(Mockito.mock(CapabilityState.class)));
+        this.joinSelfWho(false);
+        Assertions.assertTrue(this.actorTracker.getTrackedUser("Kitteh").orElseThrow().isAway().isEmpty());
+        this.fireLine(":Cat!~cat@cat.test JOIN #meow");
+        Assertions.assertEquals(Optional.of(false), this.actorTracker.getTrackedUser("Cat").orElseThrow().isAway());
+        Mockito.verify(this.eventManager).callEvent(Mockito.argThat(this.match(ChannelJoinEvent.class, e -> e.getUser().isAway().equals(Optional.of(false)))));
+        this.fireLine(":Cat!~cat@cat.test AWAY :gone");
+        Assertions.assertEquals(Optional.of(true), this.actorTracker.getTrackedUser("Cat").orElseThrow().isAway());
+    }
+
+    /**
+     * Tests away status from WHO not being replaced when the user joins
+     * another channel with away-notify.
+     */
+    @Test
+    public void testAwayKeptOnSecondJoinWithAwayNotify() {
+        Mockito.when(this.capabilityManager.getCapability(CapabilityManager.Defaults.AWAY_NOTIFY)).thenReturn(Optional.of(Mockito.mock(CapabilityState.class)));
+        this.joinSelfWho(false);
+        this.fireLine(":irc.network 352 Kitteh #meow ~cat cat.test irc.cat Cat G :0 Cat Person");
+        this.fireLine(":irc.network 315 Kitteh #meow :End of WHO list");
+        this.fireLine(":KITTEH!kitteh@meow.test JOIN #purr");
+        this.fireLine(":Cat!~cat@cat.test JOIN #purr");
+        Assertions.assertEquals(Optional.of(true), this.actorTracker.getTrackedUser("Cat").orElseThrow().isAway());
+    }
+
+    /**
+     * Tests a channel snapshot recording whether the client was in it.
+     */
+    @Test
+    public void testChannelIsJoined() {
+        this.joinSelfDifferentCase();
+        Channel joined = this.actorTracker.getTrackedChannel("#meow").orElseThrow();
+        Assertions.assertTrue(joined.isJoined());
+        this.fireLine(":kitteh!kitteh@meow.test PART #meow :bye");
+        Assertions.assertTrue(joined.isJoined()); // Snapshots don't change
+        Assertions.assertTrue(joined.isStale());
+        Channel parted = this.actorTracker.getChannel("#meow").orElseThrow();
+        Assertions.assertFalse(parted.isJoined());
+        Assertions.assertTrue(parted.getMembers().isEmpty());
     }
 }

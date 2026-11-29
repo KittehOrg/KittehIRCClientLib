@@ -51,8 +51,10 @@ import org.kitteh.irc.client.library.element.ClientLinked;
 import org.kitteh.irc.client.library.element.ISupportParameter;
 import org.kitteh.irc.client.library.element.MessageReceiver;
 import org.kitteh.irc.client.library.element.User;
+import org.kitteh.irc.client.library.element.mode.ChannelMode;
 import org.kitteh.irc.client.library.element.mode.ModeStatusList;
 import org.kitteh.irc.client.library.element.mode.UserMode;
+import org.kitteh.irc.client.library.event.channel.ChannelModeInfoListEvent;
 import org.kitteh.irc.client.library.event.channel.RequestedChannelJoinCompleteEvent;
 import org.kitteh.irc.client.library.event.client.ClientNegotiationCompleteEvent;
 import org.kitteh.irc.client.library.event.helper.UnexpectedChannelLeaveEvent;
@@ -1143,6 +1145,17 @@ public interface Client extends ClientLinked {
     @NonNull Set<Channel> getChannels(@NonNull Collection<String> channels);
 
     /**
+     * Gets a snapshot of a user the client is tracking, whether sharing a channel with
+     * the client or the client itself.
+     *
+     * @param nick user's nick
+     * @return a user snapshot if tracked by the client
+     * @throws IllegalArgumentException if nick is null
+     * @see User#getLatest()
+     */
+    @NonNull Optional<User> getUser(@NonNull String nick);
+
+    /**
      * Gets the message manager for default messages to reply with
      * when certain messages are being sent. Like a KICK, PART, or
      * QUIT reason.
@@ -1307,6 +1320,40 @@ public interface Client extends ClientLinked {
      * send none (which some servers, e.g. InspIRCd, reject)
      */
     void knockChannel(@NonNull String channelName, @Nullable String message);
+
+    /**
+     * Sets whether a particular type A mode should be tracked for a
+     * channel the client is in, sending a request for the full list.
+     * Currently, supports modes b, e, I, and q. The best time to request
+     * this would be in {@link RequestedChannelJoinCompleteEvent} to ensure
+     * it's always set.
+     *
+     * @param channel channel name
+     * @param mode mode to track
+     * @param track true to track, false to stop tracking
+     * @throws IllegalArgumentException for null channel, null or non-type-A
+     * mode, or non-supported type A mode
+     * @throws IllegalStateException if not in channel
+     * @see Channel#getModeInfoList(ChannelMode)
+     * @see ChannelModeInfoListEvent
+     */
+    void setModeInfoTracking(@NonNull String channel, @NonNull ChannelMode mode, boolean track);
+
+    /**
+     * Sets whether a particular type A mode should be tracked for a
+     * channel the client is in, sending a request for the full list.
+     *
+     * @param channel channel
+     * @param mode mode to track
+     * @param track true to track, false to stop tracking
+     * @throws IllegalArgumentException for null channel, null or non-type-A
+     * mode, or non-supported type A mode
+     * @throws IllegalStateException if not in channel
+     * @see #setModeInfoTracking(String, ChannelMode, boolean)
+     */
+    default void setModeInfoTracking(@NonNull Channel channel, @NonNull ChannelMode mode, boolean track) {
+        this.setModeInfoTracking(Sanity.nullCheck(channel, "Channel").getName(), mode, track);
+    }
 
     /**
      * Triggers a reconnect, quitting with the default {@link

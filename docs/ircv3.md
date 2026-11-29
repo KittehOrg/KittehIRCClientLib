@@ -24,7 +24,7 @@ See the `CapabilityManager` and `CapabilityRequestCommand` for more details.
     * Tracked for `User#getAccount()`.
     * `UserAccountStatusEvent`.
 * away-notify
-    * Boolean `User#isAway()`.
+    * `User#isAway()` (empty if unknown), also known for users seen joining a channel.
     * `User#getAwayMessage()`.
     * `UserAwayMessageEvent`.
 * batch

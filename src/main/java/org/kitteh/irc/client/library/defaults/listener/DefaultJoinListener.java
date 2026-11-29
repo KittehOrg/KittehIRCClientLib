@@ -67,10 +67,18 @@ public class DefaultJoinListener extends AbstractDefaultListenerBase {
             this.trackException(event, "JOIN message sent for non-user");
             return;
         }
+        boolean newUser = this.getTracker().getTrackedUser(user.getNick()).isEmpty();
         this.getTracker().trackChannel(channelName);
         Channel channel = this.getTracker().getTrackedChannel(channelName).get();
         this.getTracker().trackChannelUser(channelName, user, new HashSet<>());
         boolean updated = false;
+        // With away-notify, an AWAY follows the JOIN of a user who is away, so no AWAY means not away.
+        // Not sent for ourselves, whose status comes from RPL_UNAWAY/RPL_NOWAWAY or WHO.
+        if (newUser && !this.isSelf(user.getNick()) &&
+                this.getClient().getCapabilityManager().getCapability(CapabilityManager.Defaults.AWAY_NOTIFY).isPresent()) {
+            this.getTracker().setUserAway(user.getNick(), false);
+            updated = true;
+        }
         if (event.getParameters().size() > 2) {
             String account = event.getParameters().get(1);
             this.getTracker().setUserAccount(user.getNick(), "*".equals(account) ? null : account); // * means not logged in
