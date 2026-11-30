@@ -143,7 +143,7 @@ public interface CapabilityManager {
         /**
          * Multiple prefixes sent in NAMES and WHO output.
          *
-         * @see Channel#getUserModes
+         * @see Channel.Member#getModes()
          */
         public static final String MULTI_PREFIX = "multi-prefix";
 

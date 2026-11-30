@@ -4,5 +4,6 @@
 # For repo-specific ignoring, use .git/info/exclude
 # To ignore the opinions of others, cover your ears and scream "LA LA LA!"
 
-# Maven makes this!
-/target
+# Gradle makes these!
+/.gradle
+/build

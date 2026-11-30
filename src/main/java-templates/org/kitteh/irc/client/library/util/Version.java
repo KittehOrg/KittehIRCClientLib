@@ -33,7 +33,7 @@ public final class Version {
      * A string to indicate a missing version.
      */
     public static final String MISSINGNO = "MISSINGNO";
-    private static final Version VERSION = new Version();
+    private static final String VERSION = "@version@";
 
     /**
      * Gets the current version of the client library.
@@ -41,11 +41,9 @@ public final class Version {
      * @return current KICL version or {@link #MISSINGNO} if somehow not set
      */
     public static @NonNull String getVersion() {
-        return (Version.VERSION.version == null) ? Version.MISSINGNO : Version.VERSION.version; // Semantic satiation!
+        return VERSION.isEmpty() ? Version.MISSINGNO : VERSION;
     }
 
     private Version() {
     }
-
-    private String version;
 }

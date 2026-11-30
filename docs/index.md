@@ -63,8 +63,8 @@ public class DebugKitteh {
 
 ## Using KICL in your project
 
-KICL is built and deployed using Maven. Releases are available on Maven Central. Adding it as a dependency is
-simple as adding the lines below to your pom.xml file:
+Releases are available on Maven Central. Adding it as a dependency is as simple as adding the lines below to
+your pom.xml file:
 
 ```xml
 <dependency>
