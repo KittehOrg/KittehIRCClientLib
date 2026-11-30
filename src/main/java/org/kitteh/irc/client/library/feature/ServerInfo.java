@@ -163,16 +163,13 @@ public interface ServerInfo {
      * @return the casemapping
      */
     default @NonNull CaseMapping getCaseMapping() {
-        Optional<ISupportParameter.UTF8Mapping> utf8Mapping = this.getISupportParameter(ISupportParameter.UTF8Mapping.NAME, ISupportParameter.UTF8Mapping.class);
-        if (utf8Mapping.isPresent()) {
-            return utf8Mapping.get().getCaseMapping();
-        }
-        Optional<ISupportParameter.CaseMapping> optional = this.getISupportParameter(ISupportParameter.CaseMapping.NAME, ISupportParameter.CaseMapping.class);
-        if (optional.isPresent()) {
-            return optional.get().getCaseMapping();
-        }
-        // Present but unrecognized: a modern server is unlikely to fold []\~ like rfc1459 does
-        return this.getISupportParameter(ISupportParameter.CaseMapping.NAME).isPresent() ? CaseMapping.ASCII : CaseMapping.RFC1459;
+        return this.getISupportParameter(ISupportParameter.UTF8Mapping.NAME, ISupportParameter.UTF8Mapping.class)
+                .map(ISupportParameter.UTF8Mapping::getCaseMapping)
+                .orElseGet(() -> this.getISupportParameter(ISupportParameter.CaseMapping.NAME, ISupportParameter.CaseMapping.class)
+                        .map(ISupportParameter.CaseMapping::getCaseMapping)
+                        // Present but unrecognized: a modern server is unlikely to fold []\~ like rfc1459 does
+                        .orElseGet(() -> this.getISupportParameter(ISupportParameter.CaseMapping.NAME).isPresent() ? CaseMapping.ASCII : CaseMapping.RFC1459)
+                );
     }
 
     /**

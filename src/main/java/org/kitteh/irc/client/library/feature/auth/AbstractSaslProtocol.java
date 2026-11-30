@@ -210,12 +210,11 @@ public abstract class AbstractSaslProtocol extends AbstractAuthProtocol implemen
     }
 
     private boolean isOurMechanismSupported(@NonNull List<CapabilityState> states) {
-        Optional<CapabilityState> state = states.stream().filter(c -> c.getName().equalsIgnoreCase(CapabilityManager.Defaults.SASL)).findFirst();
-        if (state.isEmpty()) {
-            return false;
-        }
         // No value means mechanisms aren't listed, so try anyway
-        return state.get().getValue().map(value -> Arrays.stream(value.split(",")).anyMatch(mechanism -> mechanism.equalsIgnoreCase(this.saslType))).orElse(true);
+        return states.stream().filter(c -> c.getName().equalsIgnoreCase(CapabilityManager.Defaults.SASL))
+                .findFirst()
+                .map(capabilityState -> capabilityState.getValue().map(value -> Arrays.stream(value.split(",")).anyMatch(mechanism -> mechanism.equalsIgnoreCase(this.saslType))).orElse(true))
+                .orElse(false);
     }
 
     @Override

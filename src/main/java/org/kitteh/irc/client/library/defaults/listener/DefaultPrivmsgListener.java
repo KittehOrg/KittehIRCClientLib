@@ -60,40 +60,42 @@ public class DefaultPrivmsgListener extends AbstractDefaultListenerBase {
             this.trackException(event, "PRIVMSG message too short");
             return;
         }
-        if (!(event.getActor() instanceof User)) {
+        if (!(event.getActor() instanceof User user)) {
             this.trackException(event, "Message from something other than a user");
             return;
         }
         if (CtcpUtil.isCtcp(event.getParameters().get(1))) {
             final String ctcpMessage = CtcpUtil.fromCtcp(event.getParameters().get(1));
             final MessageTargetInfo messageTargetInfo = this.getTypeByTarget(event.getParameters().get(0));
-            User user = (User) event.getActor();
 
-            if (messageTargetInfo instanceof MessageTargetInfo.Private) {
-                // Message to send as CTCP reply (NOTICE). Send nothing if null.
-                String reply = switch (ctcpMessage) {
-                    case "VERSION" -> "VERSION I am Kitteh!";
-                    case "TIME" -> "TIME " + new Date();
-                    case "FINGER" -> "FINGER om nom nom tasty finger";
-                    default -> null;
-                };
-                if (ctcpMessage.startsWith("PING ")) {
-                    reply = ctcpMessage;
+            switch (messageTargetInfo) {
+                case MessageTargetInfo.Private _ -> {
+                    // Message to send as CTCP reply (NOTICE). Send nothing if null.
+                    String reply = switch (ctcpMessage) {
+                        case "VERSION" -> "VERSION I am Kitteh!";
+                        case "TIME" -> "TIME " + new Date();
+                        case "FINGER" -> "FINGER om nom nom tasty finger";
+                        default -> null;
+                    };
+                    if (ctcpMessage.startsWith("PING ")) {
+                        reply = ctcpMessage;
+                    }
+                    PrivateCtcpQueryEvent ctcpEvent = new PrivateCtcpQueryEvent(this.getClient(), event.getSource(), user, event.getParameters().getFirst(), ctcpMessage, reply);
+                    this.fire(ctcpEvent);
+                    Optional<String> replyMessage = ctcpEvent.getReply();
+                    if (ctcpEvent.isToClient()) {
+                        replyMessage.ifPresent(message -> this.getClient().sendRawLine("NOTICE " + user.getNick() + " :" + CtcpUtil.toCtcp(message)));
+                    }
                 }
-                PrivateCtcpQueryEvent ctcpEvent = new PrivateCtcpQueryEvent(this.getClient(), event.getSource(), user, event.getParameters().getFirst(), ctcpMessage, reply);
-                this.fire(ctcpEvent);
-                Optional<String> replyMessage = ctcpEvent.getReply();
-                if (ctcpEvent.isToClient()) {
-                    replyMessage.ifPresent(message -> this.getClient().sendRawLine("NOTICE " + user.getNick() + " :" + CtcpUtil.toCtcp(message)));
+                case MessageTargetInfo.ChannelInfo channelInfo ->
+                        this.fire(new ChannelCtcpEvent(this.getClient(), event.getSource(), user, channelInfo.getChannel(), ctcpMessage));
+                case MessageTargetInfo.TargetedChannel channelInfo ->
+                        this.fire(new ChannelTargetedCtcpEvent(this.getClient(), event.getSource(), user, channelInfo.getChannel(), channelInfo.getPrefix(), ctcpMessage));
+                default -> {
                 }
-            } else if (messageTargetInfo instanceof MessageTargetInfo.ChannelInfo channelInfo) {
-                this.fire(new ChannelCtcpEvent(this.getClient(), event.getSource(), user, channelInfo.getChannel(), ctcpMessage));
-            } else if (messageTargetInfo instanceof MessageTargetInfo.TargetedChannel channelInfo) {
-                this.fire(new ChannelTargetedCtcpEvent(this.getClient(), event.getSource(), user, channelInfo.getChannel(), channelInfo.getPrefix(), ctcpMessage));
             }
             return;
         }
-        User user = (User) event.getActor();
         MessageTargetInfo messageTargetInfo = this.getTypeByTarget(event.getParameters().get(0));
         switch (messageTargetInfo) {
             case MessageTargetInfo.Private p ->

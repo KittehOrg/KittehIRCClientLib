@@ -62,13 +62,12 @@ public class DefaultAccountListener extends AbstractDefaultListenerBase {
             this.trackException(event, "ACCOUNT message too short");
             return;
         }
-        if (!(event.getActor() instanceof User)) {
+        if (!(event.getActor() instanceof User user)) {
             this.trackException(event, "ACCOUNT message from something other than a user");
             return;
         }
         String accountParameter = event.getParameters().getFirst();
         String accountName = "*".equals(accountParameter) ? null : accountParameter;
-        User user = (User) event.getActor();
         this.fire(new UserAccountStatusEvent(this.getClient(), event.getSource(), user, accountName));
         this.getTracker().setUserAccount(user.getNick(), accountName);
         // account-notify also sends ACCOUNT about the client itself, which may be the only notice (e.g. Ergo's NickServ)
