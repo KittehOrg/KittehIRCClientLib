@@ -1,6 +1,6 @@
 [versions]
 indra = "4.1.0"
-netty = "4.2.19.Final"
+netty = "4.2.21.Final"
 junit = "5.14.4"
 
 [libraries]
