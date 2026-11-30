@@ -2072,6 +2072,20 @@ public class DefaultEventListenerTest {
     }
 
     /**
+     * Tests 311 with no real name still providing user and host.
+     */
+    @Test
+    public void testWhoisUserNoRealName() {
+        this.joinSelfWho(false);
+        this.fireLine(":irc.network 311 Kitteh Cat ~cat cat.test *");
+        this.fireLine(":irc.network 318 Kitteh Cat :End of /WHOIS list.");
+        Mockito.verify(this.eventManager).callEvent(Mockito.argThat(this.match(WhoisEvent.class,
+                e -> e.getWhoisData().getUserString().equals("~cat") && e.getWhoisData().getHost().equals("cat.test")
+                        && e.getWhoisData().getRealName().isEmpty())));
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
      * Tests WHOIS setting a tracked user's oper information from 313, a
      * later WHO * not replacing it, and a WHOIS without 313 clearing it.
      */

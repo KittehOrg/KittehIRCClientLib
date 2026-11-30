@@ -34,6 +34,8 @@ import org.kitteh.irc.client.library.event.client.ClientReceiveNumericEvent;
 import org.kitteh.irc.client.library.event.user.WhoisEvent;
 import org.kitteh.irc.client.library.feature.filter.NumericFilter;
 
+import java.util.List;
+
 /**
  * Default WHOIS listener, producing events using default classes.
  */
@@ -76,13 +78,15 @@ public class DefaultWhoisListener extends AbstractDefaultListenerBase {
             return;
         }
         DefaultWhoisData.Builder whoisBuilder = this.getWhoisBuilder(event);
-        switch (event.getParameters().size()) {
-            case 6: // If long enough for real name, grab real name
-                whoisBuilder.setRealName(event.getParameters().get(5));
-            case 4: // If long enough for host, grab host
-                whoisBuilder.setHost(event.getParameters().get(3));
-            case 3: // If long enough for user string, grab user string. Though this one is kinda expected.
-                whoisBuilder.setUserString(event.getParameters().get(2));
+        List<String> parameters = event.getParameters();
+        if (parameters.size() >= 3) { // <client> <nick> <username> <host> * :<realname>
+            whoisBuilder.setUserString(parameters.get(2));
+        }
+        if (parameters.size() >= 4) {
+            whoisBuilder.setHost(parameters.get(3));
+        }
+        if (parameters.size() >= 6) {
+            whoisBuilder.setRealName(parameters.get(5));
         }
     }
 
