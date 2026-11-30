@@ -50,14 +50,12 @@ public class DefaultQuietListListener extends AbstractModeInfoListenerBase {
         super(client);
     }
 
-    @NumericFilter(344) // QUIETLIST
     @NumericFilter(728) // QUIETLIST
     @Handler(priority = Integer.MAX_VALUE - 1)
     public void quietList(ClientReceiveNumericEvent event) {
-        this.modeInfoList(event, "QUIETLIST", 'q', this.quietMessages, this.quiets, (event.getNumeric() == 344) ? 0 : 1);
+        this.modeInfoList(event, "QUIETLIST", 'q', this.quietMessages, this.quiets, 1);
     }
 
-    @NumericFilter(345) // End of quiet list
     @NumericFilter(729) // End of quiet list
     @Handler(priority = Integer.MAX_VALUE - 1)
     public void quietListEnd(ClientReceiveNumericEvent event) {
