@@ -42,6 +42,7 @@ import org.kitteh.irc.client.library.feature.filter.NumericFilter;
 import org.kitteh.irc.client.library.util.StringUtil;
 
 import java.time.Instant;
+import java.util.List;
 
 /**
  * Default MODE listener, producing events using default classes.
@@ -100,6 +101,12 @@ public class DefaultModeListener extends AbstractDefaultListenerBase {
             }
             this.fire(new UserModeEvent(this.getClient(), event.getSource(), event.getActor(), event.getParameters().getFirst(), statusList));
             this.getClient().updateUserModes(statusList);
+            if (this.isSelf(event.getParameters().getFirst())) {
+                List<ModeStatus<UserMode>> operChanges = statusList.getByMode('o');
+                if (!operChanges.isEmpty()) {
+                    this.trackSelfOper(operChanges.getLast().getAction() == ModeStatus.Action.ADD);
+                }
+            }
         } else if (messageTargetInfo instanceof MessageTargetInfo.ChannelInfo) {
             Channel channel = ((MessageTargetInfo.ChannelInfo) messageTargetInfo).getChannel();
             ModeStatusList<ChannelMode> statusList;

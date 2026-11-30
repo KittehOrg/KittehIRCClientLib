@@ -66,5 +66,12 @@ public class DefaultUserModeListener extends AbstractDefaultListenerBase {
             return;
         }
         this.getClient().setUserModes(modes);
+        this.trackSelfOper(modes.containsMode('o'));
+    }
+
+    @NumericFilter(381) // YOUREOPER
+    @Handler(priority = Integer.MAX_VALUE - 1)
+    public void youreOper(ClientReceiveNumericEvent event) {
+        this.trackSelfOper(true);
     }
 }

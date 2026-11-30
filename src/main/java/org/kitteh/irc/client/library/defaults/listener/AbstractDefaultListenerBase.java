@@ -110,6 +110,22 @@ public class AbstractDefaultListenerBase {
     }
 
     /**
+     * Updates the client's own tracked user's operator information after
+     * learning whether it is an operator, keeping existing details (such as
+     * from WHOIS) when it still is.
+     *
+     * @param oper true if the client is an operator
+     */
+    protected void trackSelfOper(boolean oper) {
+        String nick = this.client.getNick();
+        if (!oper) {
+            this.getTracker().setUserOperString(nick, null);
+        } else if (this.getTracker().getTrackedUser(nick).flatMap(User::getOperatorInformation).isEmpty()) {
+            this.getTracker().setUserOperString(nick, "*");
+        }
+    }
+
+    /**
      * Information about the target of a message.
      */
     protected static class MessageTargetInfo {

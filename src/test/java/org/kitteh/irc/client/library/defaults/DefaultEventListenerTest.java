@@ -2072,6 +2072,69 @@ public class DefaultEventListenerTest {
     }
 
     /**
+     * Tests WHOIS setting a tracked user's oper information from 313, a
+     * later WHO * not replacing it, and a WHOIS without 313 clearing it.
+     */
+    @Test
+    public void testWhoisOperTracked() {
+        this.joinSelfWho(false);
+        this.fireLine(":Cat!~cat@cat.test JOIN #meow");
+        this.fireLine(":irc.network 311 Kitteh Cat ~cat cat.test * :Cat Person");
+        this.fireLine(":irc.network 313 Kitteh Cat :is a Network Administrator");
+        this.fireLine(":irc.network 318 Kitteh Cat :End of /WHOIS list.");
+        Assertions.assertEquals(Optional.of("is a Network Administrator"), this.actorTracker.getTrackedUser("Cat").orElseThrow().getOperatorInformation());
+        this.fireLine(":irc.network 352 Kitteh #meow ~cat cat.test irc.cat Cat H* :0 Cat Person");
+        Assertions.assertEquals(Optional.of("is a Network Administrator"), this.actorTracker.getTrackedUser("Cat").orElseThrow().getOperatorInformation());
+        this.fireLine(":irc.network 311 Kitteh Cat ~cat cat.test * :Cat Person");
+        this.fireLine(":irc.network 318 Kitteh Cat :End of /WHOIS list.");
+        Assertions.assertTrue(this.actorTracker.getTrackedUser("Cat").orElseThrow().getOperatorInformation().isEmpty());
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
+     * Tests 381 marking the client's own user as an operator.
+     */
+    @Test
+    public void testYoureOper() {
+        this.setUpSelf(true);
+        this.fireLine(":irc.network 381 Kitteh :You are now an IRC operator");
+        Assertions.assertEquals(Optional.of("*"), this.actorTracker.getTrackedUser("Kitteh").orElseThrow().getOperatorInformation());
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
+     * Tests own user MODE +o/-o setting and clearing own oper information,
+     * keeping WHOIS details on +o, and another user's MODE being ignored.
+     */
+    @Test
+    public void testSelfUserModeOper() {
+        this.setUpSelf(true);
+        this.actorTracker.setUserOperString("Kitteh", "is an IRC Operator");
+        this.fireLine(":Kitteh MODE Kitteh :+o");
+        Assertions.assertEquals(Optional.of("is an IRC Operator"), this.actorTracker.getTrackedUser("Kitteh").orElseThrow().getOperatorInformation());
+        this.fireLine(":Kitteh MODE Kitteh :-o");
+        Assertions.assertTrue(this.actorTracker.getTrackedUser("Kitteh").orElseThrow().getOperatorInformation().isEmpty());
+        this.fireLine(":Kitteh MODE Kitteh :+io");
+        Assertions.assertEquals(Optional.of("*"), this.actorTracker.getTrackedUser("Kitteh").orElseThrow().getOperatorInformation());
+        this.fireLine(":Kitteh MODE Kitteh :+i");
+        Assertions.assertEquals(Optional.of("*"), this.actorTracker.getTrackedUser("Kitteh").orElseThrow().getOperatorInformation());
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
+     * Tests RPL_UMODEIS setting and clearing own oper information.
+     */
+    @Test
+    public void testUserModeIsOper() {
+        this.setUpSelf(true);
+        this.fireLine(":irc.network 221 Kitteh +io");
+        Assertions.assertEquals(Optional.of("*"), this.actorTracker.getTrackedUser("Kitteh").orElseThrow().getOperatorInformation());
+        this.fireLine(":irc.network 221 Kitteh +i");
+        Assertions.assertTrue(this.actorTracker.getTrackedUser("Kitteh").orElseThrow().getOperatorInformation().isEmpty());
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
      * Tests a user's change rebuilding only their member in the next
      * channel snapshot, reusing the other members.
      */

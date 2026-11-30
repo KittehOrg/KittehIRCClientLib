@@ -194,6 +194,8 @@ public class DefaultWhoisListener extends AbstractDefaultListenerBase {
         builder.setId(this.getTracker().getTrackedUser(nick).flatMap(User::getId).orElse(null));
         WhoisData whois = builder.build();
         whois.isBot().ifPresent(bot -> this.getTracker().setUserBot(whois.getNick(), bot));
+        // WHOIS lists all oper details, so no 313 means not an operator
+        this.getTracker().setUserOperString(whois.getNick(), whois.getOperatorInformation().orElse(null));
         this.fire(new WhoisEvent(this.getClient(), whois));
         this.whoisBuilder = null;
     }
