@@ -196,6 +196,12 @@ public enum DefaultListeners implements EventListenerSupplier {
      */
     QUIT(DefaultQuitListener::new),
     /**
+     * SASL result handling.
+     *
+     * @see DefaultSaslListener
+     */
+    SASL(DefaultSaslListener::new),
+    /**
      * SETNAME handling.
      *
      * @see DefaultSetNameListener

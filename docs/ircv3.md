@@ -20,6 +20,7 @@ See the `CapabilityManager` and `CapabilityRequestCommand` for more details.
         * PLAIN - `SaslPlain`.
         * [ECDSA-NIST256P-CHALLENGE](advanced/ecdsa.md) - `SaslECDSANIST256PChallenge`.
         * EXTERNAL - `SaslExternal`.
+    * `SaslSuccessEvent` and `SaslFailureEvent` report the result.
 * account-notify
     * Tracked for `User#getAccount()`.
     * `UserAccountStatusEvent`.

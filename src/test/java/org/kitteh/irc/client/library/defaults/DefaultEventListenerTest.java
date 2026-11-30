@@ -40,6 +40,8 @@ import org.kitteh.irc.client.library.event.client.ClientReceiveErrorEvent;
 import org.kitteh.irc.client.library.event.client.ClientReceiveMotdEvent;
 import org.kitteh.irc.client.library.event.client.ClientReceiveNumericEvent;
 import org.kitteh.irc.client.library.event.client.FailEvent;
+import org.kitteh.irc.client.library.event.client.SaslFailureEvent;
+import org.kitteh.irc.client.library.event.client.SaslSuccessEvent;
 import org.kitteh.irc.client.library.event.client.StandardReplyEvent;
 import org.kitteh.irc.client.library.event.client.ISupportParameterRemovedEvent;
 import org.kitteh.irc.client.library.event.connection.ClientConnectionClosedEvent;
@@ -343,6 +345,43 @@ public class DefaultEventListenerTest {
 
         this.fireLine(":irc.network 900 Kitteh Kitteh!kitteh@host");
         Mockito.verify(this.exceptionListener, Mockito.times(1)).queue(Mockito.argThat(this.exception(KittehServerMessageException.class, "RPL_LOGGEDIN message too short")));
+    }
+
+    /**
+     * Tests RPL_SASLSUCCESS firing a success event.
+     */
+    @Test
+    public void testSaslSuccess() {
+        this.fireLine(":irc.network 903 Kitteh :SASL authentication successful");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(SaslSuccessEvent.class, event -> "SASL authentication successful".equals(event.getMessage()))));
+        Mockito.verify(this.eventManager, Mockito.never()).callEvent(Mockito.argThat(this.match(SaslFailureEvent.class)));
+        Mockito.verify(this.exceptionListener, Mockito.never()).queue(Mockito.any());
+    }
+
+    /**
+     * Tests each SASL failure numeric firing a failure event with its reason,
+     * and RPL_SASLMECHS mechanisms attaching to the next failure only.
+     */
+    @Test
+    public void testSaslFailure() {
+        this.fireLine(":irc.network 902 Kitteh :You must use a nick assigned to you");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(SaslFailureEvent.class, event -> (event.getReason() == SaslFailureEvent.Reason.NICK_LOCKED) && "You must use a nick assigned to you".equals(event.getMessage()) && event.getAvailableMechanisms().isEmpty())));
+
+        this.fireLine(":irc.network 908 Kitteh PLAIN,EXTERNAL :are available SASL mechanisms");
+        this.fireLine(":irc.network 904 Kitteh :SASL authentication failed");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(SaslFailureEvent.class, event -> (event.getReason() == SaslFailureEvent.Reason.FAILED) && event.getAvailableMechanisms().equals(List.of("PLAIN", "EXTERNAL")))));
+
+        this.fireLine(":irc.network 905 Kitteh :SASL message too long");
+        this.fireLine(":irc.network 906 Kitteh :SASL authentication aborted");
+        this.fireLine(":irc.network 907 Kitteh");
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(SaslFailureEvent.class, event -> (event.getReason() == SaslFailureEvent.Reason.TOO_LONG) && event.getAvailableMechanisms().isEmpty())));
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(SaslFailureEvent.class, event -> event.getReason() == SaslFailureEvent.Reason.ABORTED)));
+        Mockito.verify(this.eventManager, Mockito.times(1)).callEvent(Mockito.argThat(this.match(SaslFailureEvent.class, event -> (event.getReason() == SaslFailureEvent.Reason.ALREADY_AUTHENTICATED) && event.getMessage().isEmpty())));
+        Mockito.verify(this.eventManager, Mockito.times(5)).callEvent(Mockito.argThat(this.match(SaslFailureEvent.class)));
+        Mockito.verify(this.eventManager, Mockito.never()).callEvent(Mockito.argThat(this.match(SaslSuccessEvent.class)));
+
+        this.fireLine(":irc.network 908 Kitteh");
+        Mockito.verify(this.exceptionListener, Mockito.times(1)).queue(Mockito.argThat(this.exception(KittehServerMessageException.class, "RPL_SASLMECHS message too short")));
     }
 
     /**

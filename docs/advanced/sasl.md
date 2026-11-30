@@ -19,6 +19,23 @@ The three available mechanisms are described below. The server-side SASL authent
 by the services package (e.g. Atheme) and these services packages may support authentication mechanisms which KICL does
 not. If that's the case, it should be easy enough to extend `AbstractSaslProtocol`` yourself.
 
+### Results
+
+`SaslSuccessEvent` fires when the server reports success (903). `SaslFailureEvent` fires on failure, with
+`getReason()` giving which numeric was sent (902, 904, 905, 906 or 907) and `getAvailableMechanisms()` listing the
+mechanisms the server offered, if it sent them (908). Some servers send more than one failure numeric for an attempt,
+such as 902 followed by 904, so the failure event can fire more than once. The account logged into is reported by
+`ClientAccountChangeEvent`.
+
+```java
+client.getEventManager().registerEventListener(new Object() {
+    @Handler
+    public void saslFailed(SaslFailureEvent event) {
+        System.out.println("SASL failed: " + event.getReason() + " " + event.getMessage());
+    }
+});
+```
+
 ### PLAIN Mechanism
 
 Formally described in [RFC 4616](https://tools.ietf.org/html/rfc4616), the PLAIN mechanism sends an authcid (account name
