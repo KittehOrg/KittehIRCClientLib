@@ -45,7 +45,7 @@ import java.util.Optional;
 @Target(ElementType.METHOD)
 public @interface EchoMessage {
     /**
-     * {@inheritDoc}
+     * Processes this annotation-based filter.
      */
     class Processor implements FilterProcessor<ActorEvent<? extends Actor>, EchoMessage>, IMessageFilter<ActorEvent<? extends Actor>> {
         /**

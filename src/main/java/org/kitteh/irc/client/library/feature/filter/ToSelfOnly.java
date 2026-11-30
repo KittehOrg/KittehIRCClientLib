@@ -42,7 +42,7 @@ import java.lang.annotation.Target;
 @Target(ElementType.METHOD)
 public @interface ToSelfOnly {
     /**
-     * {@inheritDoc}
+     * Processes this annotation-based filter.
      */
     class Processor implements FilterProcessor<PrivateEvent, ToSelfOnly>, IMessageFilter<PrivateEvent> {
         /**

@@ -42,7 +42,7 @@ import java.lang.annotation.Target;
 @Target(ElementType.METHOD)
 public @interface MeCommandOnly {
     /**
-     * {@inheritDoc}
+     * Processes this annotation-based filter.
      */
     class Processor implements FilterProcessor<CtcpEvent, MeCommandOnly>, IMessageFilter<CtcpEvent> {
         /**
