@@ -23,10 +23,15 @@
  */
 package org.kitteh.irc.client.library.exception;
 
+import java.io.Serial;
+
 /**
  * Indicates a problem has occurred in the information sent by the server.
  */
 public class KittehServerMessageTagException extends RuntimeException {
+    @Serial
+    private static final long serialVersionUID = 1L;
+
     /**
      * Constructs the exception.
      *

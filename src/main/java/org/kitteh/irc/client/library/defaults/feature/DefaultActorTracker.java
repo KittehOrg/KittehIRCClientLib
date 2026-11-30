@@ -389,7 +389,7 @@ public class DefaultActorTracker implements ActorTracker {
         synchronized @NonNull View view(@NonNull CaseMapping mapping) {
             this.ensureMapping(mapping);
             int size = this.nicks.size();
-            Set<ChannelUserMode>[] modes = new Set[size];
+            Set<ChannelUserMode>[] modes = (Set<ChannelUserMode>[]) new Set<?>[size];
             Channel.Member[] members = this.members.toArray(new Channel.Member[size]);
             for (int i = 0; i < size; i++) {
                 if (members[i] == null) {

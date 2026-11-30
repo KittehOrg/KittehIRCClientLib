@@ -87,6 +87,7 @@ public class DefaultEventListenerTest {
      * And then Kitteh said, let there be test!
      */
     @BeforeEach
+    @SuppressWarnings("unchecked")
     public void before() {
         this.client = Mockito.mock(Client.WithManagement.class);
         this.actorTracker = new DefaultActorTracker(this.client);

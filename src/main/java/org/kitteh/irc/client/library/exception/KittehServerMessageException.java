@@ -26,6 +26,7 @@ package org.kitteh.irc.client.library.exception;
 import org.jspecify.annotations.NonNull;
 import org.kitteh.irc.client.library.element.ServerMessage;
 
+import java.io.Serial;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -34,6 +35,10 @@ import java.util.stream.Collectors;
  * Indicates a problem has occurred in the information sent by the server.
  */
 public class KittehServerMessageException extends RuntimeException {
+    @Serial
+    private static final long serialVersionUID = 1L;
+
+    @SuppressWarnings("serial") // ServerMessage references the Client, so cannot be serializable
     private final List<ServerMessage> messages;
 
     /**

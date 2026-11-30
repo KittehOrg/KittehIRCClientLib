@@ -50,7 +50,7 @@ public class KickCommand extends ChannelCommand<KickCommand> {
      */
     public KickCommand(@NonNull Client client, @NonNull String channel) {
         super(client, channel);
-        this.reason = this.getClient().getDefaultMessageMap().getDefault(DefaultMessageType.KICK).orElse(null);
+        this.reason = client.getDefaultMessageMap().getDefault(DefaultMessageType.KICK).orElse(null);
     }
 
     /**

@@ -44,6 +44,7 @@ public class DefaultISupportManager extends AbstractNameValueProcessor<ISupportP
      *
      * @param client client for which this exists
      */
+    @SuppressWarnings("this-escape")
     public DefaultISupportManager(Client.@NonNull WithManagement client) {
         super(client);
         this.registerParameter(ISupportParameter.AccountExtBan.NAME, DefaultISupportAccountExtBan::new);

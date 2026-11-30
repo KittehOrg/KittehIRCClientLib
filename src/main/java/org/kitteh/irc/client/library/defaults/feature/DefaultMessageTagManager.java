@@ -73,6 +73,7 @@ public class DefaultMessageTagManager extends AbstractNameValueProcessor<Message
      *
      * @param client client
      */
+    @SuppressWarnings("this-escape")
     public DefaultMessageTagManager(Client.WithManagement client) {
         super(client);
         this.registerTagCreator(CapabilityManager.Defaults.ACCOUNT_TAG, "account", DefaultMessageTagAccount.FUNCTION);

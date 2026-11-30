@@ -56,6 +56,7 @@ public class FilteringSubscriptionFactory extends SubscriptionFactory {
     }
 
     @Override
+    @SuppressWarnings("rawtypes") // MBassador's signature
     protected IMessageDispatcher buildDispatcher(SubscriptionContext context, IHandlerInvocation invocation) throws MessageBusException {
         IMessageDispatcher dispatcher = super.buildDispatcher(context, invocation);
         List<FilterProcessorWrapper> filterWrappers = new ArrayList<>();
@@ -80,10 +81,10 @@ public class FilteringSubscriptionFactory extends SubscriptionFactory {
         }
 
         @Override
-        @SuppressWarnings("unchecked")
+        @SuppressWarnings({"rawtypes", "unchecked"}) // MBassador's signature
         public void dispatch(MessagePublication publication, Object message, Iterable listeners) {
             for (FilterProcessorWrapper filter : this.filters) {
-                if (!filter.filterProcessor.accepts(message, filter.annotations)) {
+                if (!((FilterProcessor<Object, Annotation>) filter.filterProcessor).accepts(message, filter.annotations)) {
                     return;
                 }
             }
@@ -91,7 +92,7 @@ public class FilteringSubscriptionFactory extends SubscriptionFactory {
         }
     }
 
-    private record FilterProcessorWrapper(FilterProcessor filterProcessor, Annotation[] annotations) {
+    private record FilterProcessorWrapper(FilterProcessor<?, ? extends Annotation> filterProcessor, Annotation[] annotations) {
     }
 
     @Override

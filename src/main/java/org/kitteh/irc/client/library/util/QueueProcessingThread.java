@@ -42,6 +42,7 @@ public abstract class QueueProcessingThread<Type> extends Thread {
      *
      * @param name name of the thread
      */
+    @SuppressWarnings("this-escape") // Starts itself by design
     protected QueueProcessingThread(@NonNull String name) {
         this.setName(name);
         this.start();

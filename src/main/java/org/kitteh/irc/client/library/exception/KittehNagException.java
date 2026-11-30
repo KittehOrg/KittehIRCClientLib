@@ -25,10 +25,15 @@ package org.kitteh.irc.client.library.exception;
 
 import org.jspecify.annotations.NonNull;
 
+import java.io.Serial;
+
 /**
  * Indicates a problem that requires the developer's or user's attention.
  */
 public class KittehNagException extends RuntimeException {
+    @Serial
+    private static final long serialVersionUID = 1L;
+
     /**
      * Constructs the exception.
      *

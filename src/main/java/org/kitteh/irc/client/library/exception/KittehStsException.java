@@ -25,10 +25,15 @@ package org.kitteh.irc.client.library.exception;
 
 import org.jspecify.annotations.NonNull;
 
+import java.io.Serial;
+
 /**
  * Indicates a problem has occurred with strict transport security.
  */
 public class KittehStsException extends RuntimeException {
+    @Serial
+    private static final long serialVersionUID = 1L;
+
     /**
      * Constructs the exception.
      *

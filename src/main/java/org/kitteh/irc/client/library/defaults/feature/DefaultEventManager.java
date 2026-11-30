@@ -102,6 +102,7 @@ public class DefaultEventManager implements EventManager {
      *
      * @param client client for which this manager will operate
      */
+    @SuppressWarnings("this-escape")
     public DefaultEventManager(@NonNull Client client) {
         BusConfiguration configuration = new BusConfiguration()
                 .addFeature(Feature.SyncPubSub.Default().setSubscriptionFactory(new FilteringSubscriptionFactory(this.filters)))

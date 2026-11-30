@@ -39,6 +39,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
+@SuppressWarnings("this-escape")
 public class FakeClient implements Client.WithManagement {
     private final AuthManager authManager = new DefaultAuthManager(this);
     private final DefaultCapabilityManager capabilityManager = new DefaultCapabilityManager(this);

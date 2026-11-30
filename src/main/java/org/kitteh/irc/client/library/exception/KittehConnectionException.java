@@ -25,10 +25,15 @@ package org.kitteh.irc.client.library.exception;
 
 import org.jspecify.annotations.NonNull;
 
+import java.io.Serial;
+
 /**
  * Thrown in reaction to exceptions related to the connection.
  */
 public class KittehConnectionException extends Exception {
+    @Serial
+    private static final long serialVersionUID = 1L;
+
     private final boolean fatal;
 
     /**
