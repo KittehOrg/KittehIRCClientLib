@@ -24,10 +24,6 @@ out of date and using a certificate not really trusted by anyone anymore. For mo
 If the server is using LetsEncrypt, you may be using a very old JRE. Try updating your JRE to
 a more recent release.
 
-#### Exceptions connecting to Twitch
-
-Make sure you utilize the `TwitchSupport` class. Check out [advanced/twitch.md] for more details.
-
 #### It's responding to CTCP queries!
 
 By default, KICL has the following responses to CTCP:
