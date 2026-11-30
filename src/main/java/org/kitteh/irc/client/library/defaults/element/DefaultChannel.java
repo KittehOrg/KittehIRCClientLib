@@ -144,7 +144,7 @@ public class DefaultChannel extends DefaultStaleable implements Channel {
      * @param name channel name
      * @param topic topic
      * @param channelModes channel modes
-     * @param modeInfoLists modeinfolists
+     * @param modeInfoLists mode info lists
      * @param members who is in the channel
      * @param caseMapping case mapping the index's keys were lowercased with
      * @param memberIndex each member's nick, lowercased, to its position in
@@ -172,7 +172,6 @@ public class DefaultChannel extends DefaultStaleable implements Channel {
 
     @Override
     public boolean equals(Object o) {
-        // RFC 2812 section 1.3 'Channel names are case insensitive.'
         return (o instanceof DefaultChannel) && (((DefaultChannel) o).getClient() == this.getClient()) && ((Channel) o).getLowerCaseName().equals(this.getLowerCaseName());
     }
 
@@ -232,7 +231,6 @@ public class DefaultChannel extends DefaultStaleable implements Channel {
 
     @Override
     public int hashCode() {
-        // RFC 2812 section 1.3 'Channel names are case insensitive.'
         return (this.getLowerCaseName().hashCode() * 2) + this.getClient().hashCode();
     }
 

@@ -84,9 +84,9 @@ public class DefaultWhoisData implements WhoisData {
         }
 
         /**
-         * Sets the Id the user is tracked by.
+         * Sets the ID the user is tracked by.
          *
-         * @param id Id, or null if not tracked
+         * @param id ID, or null if not tracked
          */
         public void setId(User.@Nullable Id id) {
             this.id = id;
@@ -259,7 +259,7 @@ public class DefaultWhoisData implements WhoisData {
      * @param signOnTime when the user signed on, if known
      * @param awayMessage user away message, if known
      * @param bot true if a bot, false if not, null if unknown
-     * @param id the Id the user is tracked by, or null if not tracked
+     * @param id the ID the user is tracked by, or null if not tracked
      */
     public DefaultWhoisData(@NonNull Client client, @Nullable String account, @NonNull Set<String> channels, @NonNull String nick, @NonNull String userString,
                             @NonNull String host, @Nullable String realName, @Nullable String server, @Nullable String serverDescription, boolean secureConnection,

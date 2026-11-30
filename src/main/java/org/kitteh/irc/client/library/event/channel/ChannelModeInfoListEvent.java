@@ -48,7 +48,7 @@ public class ChannelModeInfoListEvent extends ChannelMultipleMessageEventBase im
      * Constructs the event.
      *
      * @param client client for which this is occurring
-     * @param sourceMessages source messagess
+     * @param sourceMessages source messages
      * @param channel channel with this info
      * @param mode mode for which the info exists
      * @param info list of info

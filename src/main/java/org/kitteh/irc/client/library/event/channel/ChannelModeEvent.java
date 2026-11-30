@@ -35,7 +35,7 @@ import org.kitteh.irc.client.library.util.Sanity;
 import org.kitteh.irc.client.library.util.ToStringer;
 
 /**
- * Channel a la mode.
+ * Channel à la mode.
  */
 public class ChannelModeEvent extends ActorChannelEventBase<Actor> {
     private final ModeStatusList<ChannelMode> statusList;

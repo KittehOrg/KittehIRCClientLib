@@ -114,7 +114,7 @@ public enum Format {
      */
     WHITE(0),
     /**
-     * Yello. Oh yeah.
+     * Yello. Oh, yeah.
      */
     YELLOW(8);
 

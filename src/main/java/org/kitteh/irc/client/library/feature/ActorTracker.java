@@ -108,9 +108,9 @@ public interface ActorTracker extends Resettable {
     @NonNull Optional<User> getTrackedUser(@NonNull String nick);
 
     /**
-     * Gets a tracked user by Id.
+     * Gets a tracked user by ID.
      *
-     * @param id user's Id
+     * @param id user's ID
      * @return the user if still tracked
      * @see User#getId()
      */
@@ -284,7 +284,7 @@ public interface ActorTracker extends Resettable {
 
     /**
      * Tracks a user, giving them a new {@link User.Id} if not already
-     * tracked by nick. The Id follows them through {@link
+     * tracked by nick. The ID follows them through {@link
      * #trackUserNickChange} and ends when they stop being tracked.
      *
      * @param user user to track

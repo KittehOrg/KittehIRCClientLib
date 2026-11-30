@@ -1200,7 +1200,7 @@ public class DefaultActorTracker implements ActorTracker {
 
     /**
      * Ends tracking of a user already removed from the nick map, so their
-     * Id no longer finds them.
+     * ID no longer finds them.
      *
      * @param user user
      */

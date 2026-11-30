@@ -172,7 +172,7 @@ public class StsHandler {
                 break;
             case StsPolicy.POLICY_OPTION_KEY_PORT:
                 try {
-                    Integer.parseInt(value); // can't easily use a short because signed..
+                    Integer.parseInt(value); // can't easily use a short because signed.
                 } catch (NumberFormatException nfe) {
                     throw new KittehServerMessageException(sourceMessages, "Specified port could not be parsed: " + nfe.getMessage());
                 }

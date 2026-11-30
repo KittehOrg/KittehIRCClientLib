@@ -37,7 +37,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Commands a la User MODE, without modes added will just query self.
+ * Commands à la User MODE, without modes added will just query self.
  */
 public class UserModeCommand extends Command<UserModeCommand> {
     private final List<ModeStatus<UserMode>> changes = new ArrayList<>();

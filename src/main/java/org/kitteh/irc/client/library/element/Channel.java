@@ -239,7 +239,7 @@ public interface Channel extends MessageReceiver, Staleable {
     /**
      * Gets if the client was in this channel when this snapshot was
      * created. A channel acquired by name without being in it, such as
-     * the target of an invite, is not joined, and has no members.
+     * the target of an invitation, is not joined, and has no members.
      *
      * @return true if the client is in the channel
      */

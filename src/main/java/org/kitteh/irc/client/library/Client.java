@@ -1156,10 +1156,10 @@ public interface Client extends ClientLinked {
     @NonNull Optional<User> getUser(@NonNull String nick);
 
     /**
-     * Gets a snapshot of a user the client is tracking, by the Id that
+     * Gets a snapshot of a user the client is tracking, by the ID that
      * follows them across nick changes.
      *
-     * @param id user's Id
+     * @param id user's ID
      * @return a user snapshot if still tracked by the client
      * @throws IllegalArgumentException if id is null
      * @see User#getId()

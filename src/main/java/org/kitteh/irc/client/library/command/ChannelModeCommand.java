@@ -41,7 +41,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Commands a la MODE.
+ * Commands à la MODE.
  */
 public class ChannelModeCommand extends ChannelCommand<ChannelModeCommand> {
     private static final int PARAMETER_MODES_PER_LINE = 3;

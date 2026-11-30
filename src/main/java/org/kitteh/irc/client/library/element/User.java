@@ -40,7 +40,7 @@ public interface User extends MessageReceiver, Staleable {
      * Identifies a user across nick changes for as long as the client
      * tracks them: from when they're first seen sharing a channel with the
      * client until they share no channels, quit, or the client reconnects. The
-     * same user tracked again later gets a new Id, and a user who takes
+     * same user tracked again later gets a new ID, and a user who takes
      * the old nick of a tracked user gets a different one.
      * <p>
      * Ids are compared by value and the client they came from, so they can
@@ -54,10 +54,10 @@ public interface User extends MessageReceiver, Staleable {
         private final long value;
 
         /**
-         * Constructs an Id.
+         * Constructs an ID.
          *
          * @param client client tracking the user
-         * @param value value unique among the client's Ids
+         * @param value value unique among the client's IDs
          */
         public Id(@NonNull Client client, long value) {
             this.client = Sanity.nullCheck(client, "Client");
@@ -81,7 +81,7 @@ public interface User extends MessageReceiver, Staleable {
     }
 
     /**
-     * Gets the Services account this user is signed into. Only fully
+     * Gets the Services account this user is signed in to. Only fully
      * functional if the server supports the capabilities account-notify,
      * extended-join, and WHOX and the user and client share a channel.
      *
@@ -154,10 +154,10 @@ public interface User extends MessageReceiver, Staleable {
     @NonNull String getUserString();
 
     /**
-     * Gets the Id the client tracks this user by, which persists
+     * Gets the ID the client tracks this user by, which persists
      * across nick changes.
      *
-     * @return the Id, or empty if the user wasn't tracked when this
+     * @return the ID, or empty if the user wasn't tracked when this
      * snapshot was created
      * @see Id
      */
@@ -169,7 +169,7 @@ public interface User extends MessageReceiver, Staleable {
      * someone else who has since taken this user's nick.
      *
      * @return an updated snapshot if this user is still tracked by the
-     * client, empty if not, and empty if this snapshot has no Id
+     * client, empty if not, and empty if this snapshot has no ID
      * @see Client#getUser(Id)
      * @see Client#getUser(String)
      */

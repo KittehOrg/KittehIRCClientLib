@@ -34,7 +34,7 @@ import org.kitteh.irc.client.library.util.ToStringer;
 import java.util.Optional;
 
 /**
- * A {@link User} has changed account status, either signing into one or
+ * A {@link User} has changed account status, either signing in to one or
  * signing out of one. Fired if the server supports account-notify.
  */
 public class UserAccountStatusEvent extends ActorEventBase<User> {
@@ -54,7 +54,7 @@ public class UserAccountStatusEvent extends ActorEventBase<User> {
     }
 
     /**
-     * Gets the account, if signed into one, or empty if signed out.
+     * Gets the account, if signed in to one, or empty if signed out.
      *
      * @return account or empty if no account
      */

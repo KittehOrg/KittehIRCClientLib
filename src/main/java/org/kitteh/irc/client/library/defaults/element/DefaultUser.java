@@ -55,7 +55,7 @@ public class DefaultUser extends DefaultStaleable implements User {
      * Constructs the object.
      *
      * @param client client from which this came
-     * @param id the Id the user is tracked by, or null if not tracked
+     * @param id the ID the user is tracked by, or null if not tracked
      * @param name full mask name
      * @param account account, if known
      * @param awayMessage away message, if known
