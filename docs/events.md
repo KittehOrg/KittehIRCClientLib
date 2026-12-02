@@ -1,6 +1,6 @@
 ## Basics
 
-KICL utilizes the [MBassador](https://github.com/bennidi/mbassador) event bus.
+KICL utilizes the [MBassador](https://github.com/bennidi/mbassador) event bus, included in KICL as `org.kitteh.irc.lib.mbassador`.
 
 Listening to an event is as simple as follows:
 

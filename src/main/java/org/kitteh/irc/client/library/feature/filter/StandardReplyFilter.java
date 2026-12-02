@@ -23,11 +23,11 @@
  */
 package org.kitteh.irc.client.library.feature.filter;
 
-import net.engio.mbassy.listener.Filter;
-import net.engio.mbassy.listener.IMessageFilter;
-import net.engio.mbassy.subscription.SubscriptionContext;
 import org.jspecify.annotations.NonNull;
 import org.kitteh.irc.client.library.event.client.StandardReplyEvent;
+import org.kitteh.irc.lib.mbassador.listener.Filter;
+import org.kitteh.irc.lib.mbassador.listener.IMessageFilter;
+import org.kitteh.irc.lib.mbassador.subscription.SubscriptionContext;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Repeatable;

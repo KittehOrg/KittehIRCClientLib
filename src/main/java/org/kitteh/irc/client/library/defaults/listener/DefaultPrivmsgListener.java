@@ -23,7 +23,6 @@
  */
 package org.kitteh.irc.client.library.defaults.listener;
 
-import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.NonNull;
 import org.kitteh.irc.client.library.Client;
 import org.kitteh.irc.client.library.element.User;
@@ -34,6 +33,7 @@ import org.kitteh.irc.client.library.event.channel.ChannelTargetedMessageEvent;
 import org.kitteh.irc.client.library.event.client.ClientReceiveCommandEvent;
 import org.kitteh.irc.client.library.event.user.PrivateCtcpQueryEvent;
 import org.kitteh.irc.client.library.event.user.PrivateMessageEvent;
+import org.kitteh.irc.lib.mbassador.listener.Handler;
 import org.kitteh.irc.client.library.feature.filter.CommandFilter;
 import org.kitteh.irc.client.library.util.CtcpUtil;
 

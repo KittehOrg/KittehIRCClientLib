@@ -1,9 +1,9 @@
 package org.kitteh.irc.client.library.defaults.feature;
 
-import net.engio.mbassy.listener.Handler;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.kitteh.irc.client.library.FakeClient;
+import org.kitteh.irc.lib.mbassador.listener.Handler;
 import org.kitteh.irc.client.library.feature.EventManager;
 
 /**

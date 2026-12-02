@@ -23,12 +23,12 @@
  */
 package org.kitteh.irc.client.library.defaults.listener;
 
-import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.NonNull;
 import org.kitteh.irc.client.library.Client;
 import org.kitteh.irc.client.library.event.client.ClientReceiveNumericEvent;
 import org.kitteh.irc.client.library.event.client.SaslFailureEvent;
 import org.kitteh.irc.client.library.event.client.SaslSuccessEvent;
+import org.kitteh.irc.lib.mbassador.listener.Handler;
 import org.kitteh.irc.client.library.feature.filter.NumericFilter;
 
 import java.util.Arrays;

@@ -1,6 +1,5 @@
 package org.kitteh.irc.client.library.feature.filter;
 
-import net.engio.mbassy.listener.Handler;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.kitteh.irc.client.library.FakeClient;
@@ -12,6 +11,7 @@ import org.kitteh.irc.client.library.event.client.FailEvent;
 import org.kitteh.irc.client.library.event.client.NoteEvent;
 import org.kitteh.irc.client.library.event.client.StandardReplyEvent;
 import org.kitteh.irc.client.library.event.client.WarnEvent;
+import org.kitteh.irc.lib.mbassador.listener.Handler;
 
 import java.util.ArrayList;
 import java.util.Collections;

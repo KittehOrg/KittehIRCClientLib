@@ -1,6 +1,5 @@
 package org.kitteh.irc.client.library.defaults;
 
-import net.engio.mbassy.listener.Handler;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -8,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.kitteh.irc.client.library.Client;
 import org.kitteh.irc.client.library.event.batch.ClientBatchEndEvent;
 import org.kitteh.irc.client.library.event.client.ClientReceiveCommandEvent;
+import org.kitteh.irc.lib.mbassador.listener.Handler;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;

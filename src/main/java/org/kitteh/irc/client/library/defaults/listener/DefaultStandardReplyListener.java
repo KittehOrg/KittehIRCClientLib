@@ -23,7 +23,6 @@
  */
 package org.kitteh.irc.client.library.defaults.listener;
 
-import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.NonNull;
 import org.kitteh.irc.client.library.Client;
 import org.kitteh.irc.client.library.event.client.ClientReceiveCommandEvent;
@@ -31,6 +30,7 @@ import org.kitteh.irc.client.library.event.client.FailEvent;
 import org.kitteh.irc.client.library.event.client.NoteEvent;
 import org.kitteh.irc.client.library.event.client.StandardReplyEvent;
 import org.kitteh.irc.client.library.event.client.WarnEvent;
+import org.kitteh.irc.lib.mbassador.listener.Handler;
 import org.kitteh.irc.client.library.feature.filter.CommandFilter;
 
 import java.util.ArrayList;

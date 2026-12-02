@@ -23,14 +23,14 @@
  */
 package org.kitteh.irc.client.library.defaults.feature;
 
-import net.engio.mbassy.bus.MessagePublication;
-import net.engio.mbassy.bus.error.MessageBusException;
-import net.engio.mbassy.dispatch.DelegatingMessageDispatcher;
-import net.engio.mbassy.dispatch.IHandlerInvocation;
-import net.engio.mbassy.dispatch.IMessageDispatcher;
-import net.engio.mbassy.subscription.SubscriptionContext;
-import net.engio.mbassy.subscription.SubscriptionFactory;
 import org.jspecify.annotations.NonNull;
+import org.kitteh.irc.lib.mbassador.bus.MessagePublication;
+import org.kitteh.irc.lib.mbassador.bus.error.MessageBusException;
+import org.kitteh.irc.lib.mbassador.dispatch.DelegatingMessageDispatcher;
+import org.kitteh.irc.lib.mbassador.dispatch.IHandlerInvocation;
+import org.kitteh.irc.lib.mbassador.dispatch.IMessageDispatcher;
+import org.kitteh.irc.lib.mbassador.subscription.SubscriptionContext;
+import org.kitteh.irc.lib.mbassador.subscription.SubscriptionFactory;
 import org.kitteh.irc.client.library.feature.filter.FilterProcessor;
 import org.kitteh.irc.client.library.util.Sanity;
 import org.kitteh.irc.client.library.util.ToStringer;

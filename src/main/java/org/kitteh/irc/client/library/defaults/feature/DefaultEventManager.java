@@ -23,16 +23,16 @@
  */
 package org.kitteh.irc.client.library.defaults.feature;
 
-import net.engio.mbassy.bus.MBassador;
-import net.engio.mbassy.bus.config.BusConfiguration;
-import net.engio.mbassy.bus.config.Feature;
-import net.engio.mbassy.bus.error.IPublicationErrorHandler;
-import net.engio.mbassy.bus.error.PublicationError;
-import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.NonNull;
 import org.kitteh.irc.client.library.Client;
 import org.kitteh.irc.client.library.event.connection.ClientConnectionEndedEvent;
 import org.kitteh.irc.client.library.event.helper.ClientEvent;
+import org.kitteh.irc.lib.mbassador.bus.MBassador;
+import org.kitteh.irc.lib.mbassador.bus.config.BusConfiguration;
+import org.kitteh.irc.lib.mbassador.bus.config.Feature;
+import org.kitteh.irc.lib.mbassador.bus.error.IPublicationErrorHandler;
+import org.kitteh.irc.lib.mbassador.bus.error.PublicationError;
+import org.kitteh.irc.lib.mbassador.listener.Handler;
 import org.kitteh.irc.client.library.exception.KittehEventException;
 import org.kitteh.irc.client.library.exception.KittehNagException;
 import org.kitteh.irc.client.library.exception.KittehServerMessageException;

@@ -10,7 +10,6 @@ plugins {
 }
 
 dependencies {
-    api(libs.mbassador)
     api(libs.netty.codec.base)
     api(libs.netty.handler)
     api(libs.netty.handler.proxy)
@@ -67,6 +66,7 @@ spotless {
     lineEndings = com.diffplug.spotless.LineEnding.PRESERVE
     java {
         target("src/main/java/org/kitteh/**/*.java", "src/main/java-templates/org/kitteh/**/*.java")
+        targetExclude("src/main/java/org/kitteh/irc/lib/mbassador/**")
     }
 }
 

@@ -1,6 +1,5 @@
 package org.kitteh.irc.client.library.defaults;
 
-import net.engio.mbassy.listener.Handler;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -9,6 +8,7 @@ import org.kitteh.irc.client.library.Client;
 import org.kitteh.irc.client.library.element.MessageTag;
 import org.kitteh.irc.client.library.event.client.ClientReceiveCommandEvent;
 import org.kitteh.irc.client.library.event.user.UserAccountStatusEvent;
+import org.kitteh.irc.lib.mbassador.listener.Handler;
 
 import java.util.List;
 import java.util.Optional;
