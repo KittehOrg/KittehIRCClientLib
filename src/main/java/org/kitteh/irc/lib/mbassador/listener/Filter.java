@@ -20,7 +20,9 @@ public @interface Filter {
 
     /**
      * The class that implements the filter.
-     * IMPORTANT: A filter always needs to provide a non-arg constructor
+     * IMPORTANT: A filter always needs to provide a no-arg constructor
+     *
+     * @return The filter class
      */
     Class<? extends IMessageFilter> value();
 }

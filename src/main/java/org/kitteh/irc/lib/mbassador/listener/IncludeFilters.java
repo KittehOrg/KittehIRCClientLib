@@ -18,6 +18,8 @@ public @interface IncludeFilters {
 
     /**
      * An array of filters to be used for filtering {@link Handler}s.
+     *
+     * @return The filters
      */
     Filter[] value();
 }

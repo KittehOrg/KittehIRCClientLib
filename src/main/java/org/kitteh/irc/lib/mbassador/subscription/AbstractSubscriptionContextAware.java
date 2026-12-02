@@ -1,7 +1,7 @@
 package org.kitteh.irc.lib.mbassador.subscription;
 
 /**
- * The base implementation for subscription context aware objects (mightily obvious :)
+ * The base implementation for subscription context aware objects (mightily obvious :))
  *
  * @author bennidi
  *         Date: 3/1/13

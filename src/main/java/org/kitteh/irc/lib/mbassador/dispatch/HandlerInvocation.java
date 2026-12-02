@@ -8,6 +8,8 @@ import org.kitteh.irc.lib.mbassador.subscription.SubscriptionContext;
 /**
  * This is the base class for handler invocations that already implements all context related methods only leaving the implementation of the actual invocation mechanism to the concrete subclass.
  *
+ * @param <HANDLER> The type of the handler
+ * @param <MESSAGE> The type of message the handler consumes
  * @author bennidi
  *         Date: 3/29/13
  */

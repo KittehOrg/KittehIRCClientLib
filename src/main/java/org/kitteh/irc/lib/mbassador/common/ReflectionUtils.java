@@ -9,6 +9,8 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
+ * Reflection utilities for finding methods, super types and annotations.
+ *
  * @author bennidi
  *         Date: 2/16/12
  *         Time: 12:14 PM
@@ -43,11 +45,12 @@ public class ReflectionUtils
     
     /**
     * Traverses the class hierarchy upwards, starting at the given subclass, looking
-    * for an override of the given methods -> finds the bottom most override of the given
-    * method if any exists
+    * for an override of the given method, finding the bottom-most override of the given
+    * method if any exists.
     *
-    * @param overridingMethod
-    * @param subclass
+    * @param overridingMethod The method to look for overrides of
+    * @param subclass The class to start searching from
+    * @return The bottom-most override, or null if none exists below the method's declaring class
     */
     public static Method getOverridingMethod( final Method overridingMethod, final Class subclass ) {
         Class current = subclass;
@@ -112,6 +115,7 @@ public class ReflectionUtils
     * @param from AnnotatedElement (class, method...)
     * @param annotationType Annotation class to look for.
     * @param <A> Class of annotation type
+    * @param visited Elements already searched, to avoid cycles between meta annotations
     * @return Annotation instance or null
     */
     private static <A extends Annotation> A getAnnotation( AnnotatedElement from, Class<A> annotationType, Set<AnnotatedElement> visited) {

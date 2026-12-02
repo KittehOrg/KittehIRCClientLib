@@ -9,8 +9,8 @@ import java.lang.reflect.Method;
 /**
  * Publication errors are used to communicate exceptions that occur during message publication.
  * The most common reason is most likely an exception thrown during the execution of a message handler.
- *
- * The publication error contains details about to the cause and location where error occurred.
+ * <p>
+ * The publication error contains details about the cause and location where the error occurred.
  * They are passed to all registered instances of {@link IPublicationErrorHandler} configured within
  * the {@link IBusConfiguration}
  *
@@ -82,6 +82,8 @@ public class PublicationError{
     }
 
     /**
+     * Gets the cause of this PublicationError.
+     *
      * @return The Throwable giving rise to this PublicationError.
      */
     public Throwable getCause() {

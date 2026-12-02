@@ -6,13 +6,15 @@ import org.kitteh.irc.lib.mbassador.subscription.ISubscriptionContextAware;
 /**
  * A handler invocation encapsulates the logic that is used to invoke a single
  * message handler to process a given message.
- *
+ * <p>
  * A handler invocation might come in different flavours and can be composed
- * of various independent invocations by means of delegation (-> decorator pattern)
- *
+ * of various independent invocations by means of delegation (decorator pattern).
+ * <p>
  * If an exception is thrown during handler invocation it is wrapped and propagated
- * as a publication error
+ * as a publication error.
  *
+ * @param <HANDLER> The type of the handler
+ * @param <MESSAGE> The type of message the handler consumes
  * @author bennidi
  *         Date: 11/23/12
  */
@@ -25,6 +27,7 @@ public interface IHandlerInvocation<HANDLER, MESSAGE> extends ISubscriptionConte
      *                 from the java reflection api or any other wrapper that can be used to invoke the handler
      * @param message  The message to be delivered to the handler. This can be any object compatible with the object
      *                 type that the handler consumes
+     * @param publication The publication that the message is delivered for
      */
     void invoke(HANDLER handler, MESSAGE message, MessagePublication publication);
 }

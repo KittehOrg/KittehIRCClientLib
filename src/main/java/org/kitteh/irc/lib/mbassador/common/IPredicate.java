@@ -1,12 +1,11 @@
 package org.kitteh.irc.lib.mbassador.common;
 
 /**
- * Created with IntelliJ IDEA.
+ * A predicate that tests objects of a given type.
  *
+ * @param <T> The type of object tested
  * @author bennidi
  *         Date: 10/22/12
- *         Time: 9:33 AM
- *         To change this template use File | Settings | File Templates.
  */
 public interface IPredicate<T> {
 

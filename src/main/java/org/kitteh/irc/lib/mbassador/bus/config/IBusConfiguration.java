@@ -8,7 +8,7 @@ import java.util.Collection;
 /**
  * The configuration of message bus instances is feature driven, e.g. configuration parameters
  * are grouped into {@link Feature}.
- *
+ * <p>
  * Each bus will look for the features it requires and configure them according to the provided configuration.
  * If a required feature is not found the bus will publish a {@link ConfigurationError}
  * to the {@link ConfigurationErrorHandler}
@@ -40,6 +40,7 @@ public interface IBusConfiguration{
     /**
      * Check whether a property has been set.
      *
+     * @param name The name of the property to check
      * @return true if property was set (even if set to null)
      *         false otherwise
      */
@@ -49,6 +50,9 @@ public interface IBusConfiguration{
     /**
      * Get a registered feature by its type (class).
      *
+     * @param feature The type of the feature
+     * @param <T> The type of the feature
+     * @return The registered feature, or null if none is registered for the given type
      */
     <T extends Feature> T getFeature(Class<T> feature);
 
@@ -71,6 +75,8 @@ public interface IBusConfiguration{
 
     /**
      * Get an unmodifiable collection of all registered publication error handlers
+     *
+     * @return The registered publication error handlers
      */
     Collection<IPublicationErrorHandler> getRegisteredPublicationErrorHandlers();
 

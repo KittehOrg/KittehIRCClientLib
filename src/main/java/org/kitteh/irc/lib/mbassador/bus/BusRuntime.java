@@ -12,9 +12,8 @@ import java.util.Map;
  * they expose. The runtime is a container for all those dynamic properties and components and is meant to be passed around
  * between collaborating objects such that they may access the different functionality provided by the bus implementation
  * they all belong to.
- *
- * It is the responsibility of the bus implementation to create and configure the runtime according to its capabilities,
- *
+ * <p>
+ * It is the responsibility of the bus implementation to create and configure the runtime according to its capabilities.
  */
 public class BusRuntime {
 

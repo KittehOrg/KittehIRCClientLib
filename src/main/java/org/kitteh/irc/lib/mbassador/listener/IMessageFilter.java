@@ -4,33 +4,29 @@ import org.kitteh.irc.lib.mbassador.subscription.SubscriptionContext;
 
 /**
  * Message filters can be used to control what messages are delivered to a specific message handler.
- * Filters are attached to message handler using the @Handler annotation.
- * If a message handler specifies filters, the filters accepts(...) method will be checked before the actual handler is invoked.
- * The handler will be invoked only if each filter accepted the message.
- *
+ * Filters are attached to message handlers using the {@link Handler} annotation.
+ * If a message handler specifies filters, each filter's {@link #accepts(Object, SubscriptionContext)} method will be
+ * checked before the actual handler is invoked. The handler will be invoked only if each filter accepted the message.
+ * <p>
  * Example:
  *
- * <pre>
- * <code>
- * {@literal @}Listener
- * {@literal @}Filters(Urlfilter.class)
+ * <pre>{@code
+ * @Handler(filters = @Filter(UrlFilter.class))
  * public void someHandler(String message){...}
  *
- * class Urlfilter implements IMessageFilter&lt;String&gt;{
+ * public static class UrlFilter implements IMessageFilter<String>{
  *     public boolean accepts(String message, SubscriptionContext context){
  *         return message.startsWith("http");
  *     }
  * }
  *
- * bus.post("http://www.infoq.com"); // will be delivered
- * bus.post("www.stackoverflow.com"); // will not be delivered
+ * bus.publish("http://www.infoq.com"); // will be delivered
+ * bus.publish("www.stackoverflow.com"); // will not be delivered
+ * }</pre>
+ * <p>
+ * NOTE: A message filter must provide a no-arg constructor!
  *
- * </code>
- * </pre>
- *
- * NOTE: A message filter must provide a no-arg constructor!!!
- *
- *
+ * @param <M> The type of message the filter checks
  * @author bennidi
  *         Date: 2/8/12
  */

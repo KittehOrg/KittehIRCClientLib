@@ -12,13 +12,12 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * A subscription is a thread-safe container that manages exactly one message handler of all registered
  * message listeners of the same class, i.e. all subscribed instances (excluding subclasses) of a SingleMessageHandler.class
  * will be referenced in the subscription created for SingleMessageHandler.class.
- *
+ * <p>
  * There will be as many unique subscription objects per message listener class as there are message handlers
- * defined in the message listeners class hierarchy.
- *
+ * defined in the message listener's class hierarchy.
+ * <p>
  * The subscription provides functionality for message publication by means of delegation to the respective
  * message dispatcher.
- *
  */
 public class Subscription {
 
@@ -41,13 +40,19 @@ public class Subscription {
 
     /**
      * Check whether this subscription manages a message handler of the given listener class.
+     *
+     * @param listener The listener class
+     * @return true if this subscription manages a handler of the listener class
      */
     public boolean belongsTo(Class listener){
         return context.getHandler().isFromListener(listener);
     }
 
     /**
-     * Check whether this subscriptions manages the given listener instance.
+     * Check whether this subscription manages the given listener instance.
+     *
+     * @param listener The listener instance
+     * @return true if the listener is subscribed to this subscription
      */
     public boolean contains(Object listener){
         return listeners.contains(listener);
@@ -55,6 +60,9 @@ public class Subscription {
 
     /**
      * Check whether this subscription manages a specific message type.
+     *
+     * @param messageType The message type
+     * @return true if the handler of this subscription handles the message type
      */
     public boolean handlesMessageType(Class<?> messageType) {
         return context.getHandler().handlesMessage(messageType);
@@ -105,14 +113,13 @@ public class Subscription {
 
 
     /**
-     *  A handle exposes specific functionality of a subscription to be used by clients.
-     *
+     * A handle exposes specific functionality of a subscription to be used by clients.
      */
     public class Handle {
 
         /**
          * Add a runnable that is invoked after a new listener is subscribed to the corresponding subscription.
-         * The runnable does not receive any information on the event to prevent clients from untroducing coupling
+         * The runnable does not receive any information on the event to prevent clients from introducing coupling
          * between senders/receivers.
          *
          * @param handler The code to be run after each subscription

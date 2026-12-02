@@ -4,8 +4,8 @@ import org.kitteh.irc.lib.mbassador.bus.publication.ISyncAsyncPublicationCommand
 
 /**
  * A message bus offers facilities for publishing messages to the message handlers of registered listeners.
- * A message publication starts when an object is send to the bus using one of the its publication methods.
- *
+ * A message publication starts when an object is sent to the bus using one of its publication methods.
+ * <p>
  * Messages can be published synchronously or asynchronously and may be of any type that is a valid sub type of the type parameter T.
  * Message handlers can be invoked synchronously or asynchronously depending on their configuration. Thus, there
  * are two notions of synchronicity / asynchronicity. One on the caller side, e.g. the invocation of the message publishing
@@ -15,17 +15,17 @@ import org.kitteh.irc.lib.mbassador.bus.publication.ISyncAsyncPublicationCommand
  * Each message publication is isolated from all other running publications such that it does not interfere with them.
  * Hence, the bus generally expects message handlers to be stateless as it may invoke them concurrently if multiple
  * messages get published asynchronously. If handlers are stateful and not thread-safe they can be marked to be invoked
- * in a synchronized fashion using @Synchronized annotation
+ * in a synchronized fashion using the {@link org.kitteh.irc.lib.mbassador.listener.Synchronized Synchronized} annotation.
  *
  * <p>
  * A listener is any object that defines at least one message handler and that has been subscribed to at least
  * one message bus. A message handler can be any method that accepts exactly one parameter (the message) and is marked
- * as a message handler using the @Handler annotation.
+ * as a message handler using the {@link org.kitteh.irc.lib.mbassador.listener.Handler Handler} annotation.
  *
  * <p>
  * By default, the bus uses weak references to all listeners such that registered listeners do not need to
  * be explicitly unregistered to be eligible for garbage collection. Dead (garbage collected) listeners are
- * removed on-the-fly as messages get dispatched. This can be changed using the @Listener annotation.
+ * removed on-the-fly as messages get dispatched. This can be changed using the {@link org.kitteh.irc.lib.mbassador.listener.Listener Listener} annotation.
  *
  * <p>
  * Generally message handlers will be invoked in inverse sequence of subscription but any
@@ -38,12 +38,12 @@ import org.kitteh.irc.lib.mbassador.bus.publication.ISyncAsyncPublicationCommand
  *
  * <p>
  * Subscribed message handlers are available to all pending message publications that have not yet started processing.
- * Any message listener may only be subscribed once -> subsequent subscriptions of an already subscribed message listener
- * will be silently ignored)
+ * Any message listener may only be subscribed once; subsequent subscriptions of an already subscribed message listener
+ * will be silently ignored.
  *
  * <p>
  * Removing a listener (unsubscribing) means removing all subscribed message handlers of that listener. This remove operation
- * immediately takes effect and on all running dispatch processes -> A removed listener (a listener
+ * immediately takes effect on all running dispatch processes: a removed listener (a listener
  * is considered removed after the remove(Object) call returned) will under no circumstances receive any message publications.
  * Any running message publication that has not yet delivered the message to the removed listener will not see the listener
  * after the remove operation completed.
@@ -52,6 +52,8 @@ import org.kitteh.irc.lib.mbassador.bus.publication.ISyncAsyncPublicationCommand
  * NOTE: Generic type parameters of messages will not be taken into account, e.g. a List&lt;Long&gt; will
  * get dispatched to all message handlers that take an instance of List as their parameter
  *
+ * @param <T> The type of message this bus consumes
+ * @param <P> The type of publication command returned by {@link #post(Object)}
  * @author bennidi
  * Date: 2/8/12
  */

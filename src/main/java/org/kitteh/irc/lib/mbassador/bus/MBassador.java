@@ -27,7 +27,7 @@ public class MBassador<T> extends AbstractSyncAsyncMessageBus<T, SyncAsyncPostCo
     /**
      * Construct with default settings and specified publication error handler
      *
-     * @param errorHandler
+     * @param errorHandler The handler to be notified of publication errors
      */
     public MBassador(IPublicationErrorHandler errorHandler) {
         super(new BusConfiguration().addFeature(Feature.SyncPubSub.Default())
@@ -39,7 +39,7 @@ public class MBassador<T> extends AbstractSyncAsyncMessageBus<T, SyncAsyncPostCo
     /**
      * Construct with fully specified configuration
      *
-     * @param configuration
+     * @param configuration The configuration of this bus
      */
     public MBassador(IBusConfiguration configuration) {
         super(configuration);
@@ -55,10 +55,11 @@ public class MBassador<T> extends AbstractSyncAsyncMessageBus<T, SyncAsyncPostCo
 
 
     /**
-     * Synchronously publish a message to all registered listeners (this includes listeners defined for super types)
-     * The call blocks until every messageHandler has processed the message.
+     * Synchronously publish a message to all registered listeners (this includes listeners defined for super types).
+     * The call blocks until every message handler has processed the message.
      *
-     * @param message
+     * @param message The message to publish
+     * @return The publication of the message
      */
     public IMessagePublication publish(T message) {
         IMessagePublication publication = createMessagePublication(message);

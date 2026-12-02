@@ -8,6 +8,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * This post command provides access to standard synchronous and asynchronous dispatch
  *
+ * @param <T> The type of message being published
  * @author bennidi
  *         Date: 11/12/12
  */

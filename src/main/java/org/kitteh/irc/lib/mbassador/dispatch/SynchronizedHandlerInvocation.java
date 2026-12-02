@@ -4,7 +4,7 @@ import org.kitteh.irc.lib.mbassador.bus.MessagePublication;
 import org.kitteh.irc.lib.mbassador.subscription.AbstractSubscriptionContextAware;
 
 /**
- * Synchronizes message handler invocations for all handlers that specify @Synchronized
+ * Synchronizes message handler invocations for all handlers that specify {@link org.kitteh.irc.lib.mbassador.listener.Synchronized Synchronized}
  *
  * @author bennidi
  *         Date: 3/31/13

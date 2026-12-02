@@ -13,6 +13,8 @@ import org.kitteh.irc.lib.mbassador.bus.publication.IPublicationCommand;
 /**
  * A message bus implementation that offers only synchronous message publication. Using this bus
  * will not create any new threads.
+ *
+ * @param <T> The type of message this bus consumes
  */
 public class SyncMessageBus<T> extends AbstractPubSubSupport<T> implements PubSubSupport<T>, ErrorHandlingSupport, GenericMessagePublicationSupport<T,
         SyncMessageBus.SyncPostCommand> {
@@ -26,7 +28,8 @@ public class SyncMessageBus<T> extends AbstractPubSubSupport<T> implements PubSu
 
     /**
      * Construct with default settings and specified publication error handler
-     * @param errorHandler
+     *
+     * @param errorHandler The handler to be notified of publication errors
      */
     public SyncMessageBus(IPublicationErrorHandler errorHandler) {
         super(new BusConfiguration().addFeature(Feature.SyncPubSub.Default()).addPublicationErrorHandler(errorHandler));
@@ -35,7 +38,7 @@ public class SyncMessageBus<T> extends AbstractPubSubSupport<T> implements PubSu
     /**
      * Construct with fully specified configuration
      *
-     * @param configuration
+     * @param configuration The configuration of this bus
      */
     public SyncMessageBus(IBusConfiguration configuration) {
         super(configuration);

@@ -5,7 +5,7 @@ import org.kitteh.irc.lib.mbassador.bus.error.IPublicationErrorHandler;
 import java.util.*;
 
 /**
- * {@inheritDoc}
+ * The default {@link IBusConfiguration}, holding features and properties in memory.
  */
 public class BusConfiguration implements IBusConfiguration {
 

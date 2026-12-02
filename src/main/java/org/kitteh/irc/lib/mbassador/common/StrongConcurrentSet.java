@@ -6,8 +6,8 @@ import java.util.Iterator;
 
 /**
  * This implementation uses strong references to the elements.
- * <p>
  *
+ * @param <T> The type of element in this set
  * @author bennidi
  *         Date: 2/12/12
  */

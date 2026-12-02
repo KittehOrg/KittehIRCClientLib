@@ -8,10 +8,8 @@ import java.lang.annotation.*;
  * listener until the handler completed. It is equal to wrapping the handler code in a synchronized{} block.
  * This feature will reduce performance of message publication. Try to avoid shared mutable state whenever possible
  * and use immutable data instead.
- *
+ * <p>
  * Note: Unsynchronized handlers may still be invoked concurrently with synchronized ones
- *
- *
  *
  * @author bennidi
  *         Date: 3/31/13

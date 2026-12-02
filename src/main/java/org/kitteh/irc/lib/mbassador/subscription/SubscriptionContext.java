@@ -11,7 +11,7 @@ import java.util.Collection;
 /**
  * The subscription context holds all (meta)data/objects that are relevant to successfully publish
  * a message within a subscription. A one-to-one relation between a subscription and
- * subscription context holds -> a subscription context is created for each distinct subscription
+ * subscription context holds: a subscription context is created for each distinct subscription
  * managed by the subscription manager.
  *
  * @author bennidi
@@ -37,6 +37,8 @@ public class SubscriptionContext implements RuntimeProvider {
     /**
      * Get the meta data that specifies the characteristics of the message handler
      * that is associated with this context
+     *
+     * @return The message handler of this context
      */
     public MessageHandler getHandler() {
         return handler;
@@ -44,6 +46,8 @@ public class SubscriptionContext implements RuntimeProvider {
 
     /**
      * Get the error handlers registered with the enclosing bus.
+     *
+     * @return The registered error handlers
      */
     public Collection<IPublicationErrorHandler> getErrorHandlers(){
         return errorHandlers;

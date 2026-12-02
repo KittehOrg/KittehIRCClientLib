@@ -16,9 +16,9 @@ public class Filters {
      * This filter will only accept messages of the exact same type
      * as specified for the handler. Subclasses (this includes interface implementations)
      * will be rejected.
-     *
+     * <p>
      * NOTE: The same functionality (with better performance) is achieved using {@code rejectSubtypes = true}
-     * in the @Handler annotation
+     * in the {@link Handler} annotation
      */
     public static final class RejectSubtypes implements IMessageFilter {
 

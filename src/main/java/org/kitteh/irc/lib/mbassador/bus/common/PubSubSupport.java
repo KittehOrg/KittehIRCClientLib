@@ -7,14 +7,15 @@ import org.kitteh.irc.lib.mbassador.bus.IMessagePublication;
  * Listeners can be subscribed and unsubscribed using the corresponding methods. When a listener is subscribed its
  * handlers will be registered and start to receive matching message publications.
  *
+ * @param <T> The type of message this bus consumes
  */
 public interface PubSubSupport<T> extends RuntimeProvider{
 
     /**
-     * Subscribe all handlers of the given listener. Any listener is only subscribed once
-     * -> subsequent subscriptions of an already subscribed listener will be silently ignored
+     * Subscribe all handlers of the given listener. Any listener is only subscribed once;
+     * subsequent subscriptions of an already subscribed listener will be silently ignored.
      *
-     * @param listener
+     * @param listener The listener to subscribe
      */
     void subscribe(Object listener);
 
@@ -25,7 +26,7 @@ public interface PubSubSupport<T> extends RuntimeProvider{
      * <p>
      * A call to this method passing any object that is not subscribed will not have any effect and is silently ignored.
      *
-     * @param listener
+     * @param listener The listener to unsubscribe
      * @return true, if the listener was found and successfully removed
      *         false otherwise
      */
@@ -34,10 +35,11 @@ public interface PubSubSupport<T> extends RuntimeProvider{
 
     /**
      * Synchronously publish a message to all registered listeners. This includes listeners defined for super types of the
-     * given message type, provided they are not configured to reject valid subtype. The call returns when all matching handlers
+     * given message type, provided they are not configured to reject valid subtypes. The call returns when all matching handlers
      * of all registered listeners have been notified (invoked) of the message.
      *
-     * @param message
+     * @param message The message to publish
+     * @return The publication of the message
      */
     IMessagePublication publish(T message);
 }

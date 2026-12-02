@@ -3,7 +3,7 @@ package org.kitteh.irc.lib.mbassador.bus.error;
 import org.kitteh.irc.lib.mbassador.bus.IMessagePublication;
 
 /**
- * This type of publication error is used to communicate technical/library related errors as opposed to errors in client code, i.e. message handlers)
+ * This type of publication error is used to communicate technical/library related errors (as opposed to errors in client code, i.e. message handlers).
  *
  * @author bennidi
  *         Date: 15.10.15

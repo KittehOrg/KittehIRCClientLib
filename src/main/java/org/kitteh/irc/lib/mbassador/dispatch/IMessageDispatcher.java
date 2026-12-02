@@ -11,7 +11,7 @@ import org.kitteh.irc.lib.mbassador.subscription.ISubscriptionContextAware;
  * The delivery of a single message to a single listener is responsibility of the
  * handler invocation object associated with the dispatcher.
  * <p>
- * Implementations if IMessageDispatcher are partially designed using decorator pattern
+ * Implementations of IMessageDispatcher are partially designed using decorator pattern
  * such that it is possible to compose different message dispatchers into dispatcher chains
  * to achieve more complex dispatch logic.
  *

@@ -1,8 +1,9 @@
 package org.kitteh.irc.lib.mbassador.listener;
 
 /**
- * Created with IntelliJ IDEA.
+ * The mode in which a message is delivered to a handler.
  *
+ * @see Handler#delivery()
  * @author bennidi
  *         Date: 11/16/12
  */

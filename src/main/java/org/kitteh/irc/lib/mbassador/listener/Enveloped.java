@@ -20,6 +20,8 @@ public @interface Enveloped {
 
     /**
      * The set of messages that should be dispatched to the message handler
+     *
+     * @return The message types to dispatch to the handler
      */
     Class[] messages();
 

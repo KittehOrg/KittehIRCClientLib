@@ -3,10 +3,9 @@ package org.kitteh.irc.lib.mbassador.listener;
 import java.lang.annotation.*;
 
 /**
- *
  * Configure how the listener is referenced in the event bus.
  * The bus will use either strong or weak references to its registered listeners,
- *  depending on which reference type (@see References) is set.
+ * depending on which {@link References reference type} is set.
  *
  * @author bennidi
  */
@@ -16,9 +15,10 @@ import java.lang.annotation.*;
 public @interface Listener {
 
     /**
-     * BY DEFAULT, MBassador uses {@link java.lang.ref.WeakReference}. It is possible to use
+     * By default, MBassador uses {@link java.lang.ref.WeakReference}. It is possible to use
      * strong instead.
      *
+     * @return The reference type
      */
     References references() default References.Weak;
 

@@ -1,8 +1,9 @@
 package org.kitteh.irc.lib.mbassador.common;
 
 /**
- * Todo: Add javadoc
+ * An entry of an {@link AbstractConcurrentSet}, linked to the next entry of the set.
  *
+ * @param <T> The type of element held by the entry
  * @author bennidi
  *         Date: 3/29/13
  */

@@ -5,7 +5,6 @@ package org.kitteh.irc.lib.mbassador.bus.error;
  * error occurs during message publication.
  * A handler might fail with an exception, not be accessible because of the presence
  * of a security manager or other reasons might lead to failures during the message publication process.
- * <p>
  *
  * @author bennidi
  *         Date: 2/22/12
@@ -21,8 +20,8 @@ public interface IPublicationErrorHandler {
     void handleError(PublicationError error);
 
     /**
-     * The default error handler will simply log to standard out and
-     * print the stack trace if available.
+     * The default error handler will simply log to standard out and,
+     * if enabled, print the stack trace of the cause if available.
      */
     final class ConsoleLogger implements IPublicationErrorHandler {
 

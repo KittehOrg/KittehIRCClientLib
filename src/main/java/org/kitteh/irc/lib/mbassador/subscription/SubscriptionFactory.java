@@ -21,7 +21,7 @@ import java.lang.reflect.Modifier;
 import java.util.Collection;
 
 /**
- * The subscription factory is used to create an empty subscription for specific message handler.
+ * The subscription factory is used to create an empty subscription for a specific message handler.
  * The message handler's configuration is evaluated and a corresponding subscription is built.
  */
 public class SubscriptionFactory {

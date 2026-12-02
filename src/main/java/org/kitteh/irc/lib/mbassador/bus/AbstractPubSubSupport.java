@@ -18,7 +18,7 @@ import static org.kitteh.irc.lib.mbassador.bus.config.IBusConfiguration.Properti
 /**
  * The base class for all message bus implementations.
  *
- * @param <T>
+ * @param <T> The type of message this bus consumes
  */
 public abstract class AbstractPubSubSupport<T> implements PubSubSupport<T> {
 

@@ -9,8 +9,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Any method in any class annotated with the @Handler annotation represents a message handler. The class that contains
- * the handler is called a  message listener and more generally, any class containing a message handler in its class hierarchy
+ * Any method in any class annotated with the {@link Handler} annotation represents a message handler. The class that contains
+ * the handler is called a message listener and more generally, any class containing a message handler in its class hierarchy
  * defines such a message listener.
  *
  * @author bennidi

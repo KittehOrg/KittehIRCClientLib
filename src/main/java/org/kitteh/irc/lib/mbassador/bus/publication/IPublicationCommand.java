@@ -12,6 +12,8 @@ public interface IPublicationCommand {
     /**
      * Execute the message publication immediately. This call blocks until every matching message handler
      * has been invoked.
+     *
+     * @return The publication of the message
      */
     IMessagePublication now();
 }

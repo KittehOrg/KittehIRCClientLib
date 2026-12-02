@@ -8,11 +8,9 @@ import java.util.concurrent.locks.Lock;
 
 /**
  * This implementation uses weak references to the elements. Iterators automatically perform cleanups of
- * garbage collected objects during iteration -> no dedicated maintenance operations need to be called or run in background.
- * <p>
- * <p>
- * <p>
+ * garbage collected objects during iteration, so no dedicated maintenance operations need to be called or run in background.
  *
+ * @param <T> The type of element in this set
  * @author bennidi
  *         Date: 2/12/12
  */

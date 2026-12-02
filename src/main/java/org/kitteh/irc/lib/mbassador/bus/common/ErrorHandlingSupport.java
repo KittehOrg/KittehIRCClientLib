@@ -10,14 +10,13 @@ import java.util.Collection;
  * may not be accessible due to security constraints or is not annotated properly.
  * In any of all possible cases a publication error is created and passed to each of the registered error handlers.
  * Error handlers can be added via the {@link IBusConfiguration}.
- *
  */
 
 public interface ErrorHandlingSupport {
 
 
     /**
-     * Get all registered instance of {@link IPublicationErrorHandler}
+     * Get all registered instances of {@link IPublicationErrorHandler}
      *
      * @return  an immutable collection containing all the registered error handlers
      */

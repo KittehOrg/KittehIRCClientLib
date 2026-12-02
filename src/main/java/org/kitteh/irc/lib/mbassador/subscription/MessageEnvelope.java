@@ -2,7 +2,7 @@ package org.kitteh.irc.lib.mbassador.subscription;
 
 /**
  * A message envelope is used to wrap messages of arbitrary type such that a handler
- * my receive messages of different types.
+ * may receive messages of different types.
  *
  * @author bennidi
  *         Date: 12/12/12

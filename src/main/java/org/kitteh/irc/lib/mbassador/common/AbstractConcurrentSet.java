@@ -14,6 +14,7 @@ import java.util.concurrent.locks.ReentrantReadWriteLock;
  * structure. Remove operations can affect any running iterator such that a removed element that has not yet
  * been reached by the iterator will not appear in that iterator anymore.
  *
+ * @param <T> The type of element in this set
  * @author bennidi
  *         Date: 2/12/12
  * @author dorkbox
