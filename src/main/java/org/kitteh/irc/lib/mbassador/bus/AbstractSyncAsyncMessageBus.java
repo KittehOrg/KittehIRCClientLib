@@ -105,12 +105,6 @@ public abstract class AbstractSyncAsyncMessageBus<T, P extends ISyncAsyncPublica
     }
 
     @Override
-    protected void finalize() throws Throwable {
-        super.finalize();
-        shutdown();
-    }
-
-    @Override
     public void shutdown() {
         for (Thread dispatcher : dispatchers) {
             dispatcher.interrupt();

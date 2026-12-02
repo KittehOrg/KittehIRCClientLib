@@ -12,7 +12,7 @@
  * tag {@code 1.3.1}, commit {@code 3e7232147c5a7bfcadd36f13c9c3f9822c3bb552}),
  * moved from {@code net.engio.mbassy} into this package.
  * <p>
- * Major changes:
+ * Major changes (find all changes in git history):
  * * Removed EL code.
  */
 package org.kitteh.irc.lib.mbassador;
