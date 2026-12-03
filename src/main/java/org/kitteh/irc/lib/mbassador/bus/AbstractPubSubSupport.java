@@ -94,7 +94,7 @@ public abstract class AbstractPubSubSupport<T> implements PubSubSupport<T> {
 
     // obtain the set of subscriptions for the given message type
     // Note: never returns null!
-    protected Collection<Subscription> getSubscriptionsByMessageType(Class messageType) {
+    protected Collection<Subscription> getSubscriptionsByMessageType(Class<?> messageType) {
         return subscriptionManager.getSubscriptionsByMessageType(messageType);
     }
 

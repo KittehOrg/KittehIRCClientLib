@@ -2,6 +2,7 @@ package org.kitteh.irc.lib.mbassador.bus;
 
 import org.kitteh.irc.lib.mbassador.bus.common.DeadMessage;
 import org.kitteh.irc.lib.mbassador.bus.common.FilteredMessage;
+import org.kitteh.irc.lib.mbassador.bus.common.PubSubSupport;
 import org.kitteh.irc.lib.mbassador.bus.error.PublicationError;
 import org.kitteh.irc.lib.mbassador.subscription.Subscription;
 
@@ -56,12 +57,18 @@ public class MessagePublication implements IMessagePublication {
         // META: This seems to be a suboptimal design
         if (!dispatched) {
             if (!isFilteredMessage() && !isDeadMessage()) {
-                runtime.getProvider().publish(new FilteredMessage(message));
+                publishToProvider(new FilteredMessage(message));
             } else if (!isDeadMessage()) {
-                runtime.getProvider().publish(new DeadMessage(message));
+                publishToProvider(new DeadMessage(message));
             }
 
         }
+    }
+
+    // Dead and filtered messages go to the bus whatever its message type, as in upstream MBassador
+    @SuppressWarnings("unchecked")
+    private void publishToProvider(Object wrapped) {
+        ((PubSubSupport<Object>) runtime.getProvider()).publish(wrapped);
     }
 
     public boolean isFinished() {

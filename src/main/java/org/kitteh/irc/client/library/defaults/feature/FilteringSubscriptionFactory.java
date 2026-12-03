@@ -56,8 +56,7 @@ public class FilteringSubscriptionFactory extends SubscriptionFactory {
     }
 
     @Override
-    @SuppressWarnings("rawtypes") // MBassador's signature
-    protected IMessageDispatcher buildDispatcher(SubscriptionContext context, IHandlerInvocation invocation) throws MessageBusException {
+    protected IMessageDispatcher buildDispatcher(SubscriptionContext context, IHandlerInvocation<Object, Object> invocation) throws MessageBusException {
         IMessageDispatcher dispatcher = super.buildDispatcher(context, invocation);
         List<FilterProcessorWrapper> filterWrappers = new ArrayList<>();
         for (Map.Entry<Class<? extends Annotation>, FilterProcessor<?, ? extends Annotation>> entry : this.filters.entrySet()) {
@@ -81,8 +80,8 @@ public class FilteringSubscriptionFactory extends SubscriptionFactory {
         }
 
         @Override
-        @SuppressWarnings({"rawtypes", "unchecked"}) // MBassador's signature
-        public void dispatch(MessagePublication publication, Object message, Iterable listeners) {
+        @SuppressWarnings("unchecked") // The processor assumes the handler's event type; a mismatch fails in its bridge method, as before
+        public void dispatch(MessagePublication publication, Object message, Iterable<?> listeners) {
             for (FilterProcessorWrapper filter : this.filters) {
                 if (!((FilterProcessor<Object, Annotation>) filter.filterProcessor).accepts(message, filter.annotations)) {
                     return;

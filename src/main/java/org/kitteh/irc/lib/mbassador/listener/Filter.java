@@ -24,5 +24,5 @@ public @interface Filter {
      *
      * @return The filter class
      */
-    Class<? extends IMessageFilter> value();
+    Class<? extends IMessageFilter<?>> value();
 }

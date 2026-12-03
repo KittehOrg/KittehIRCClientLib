@@ -16,15 +16,15 @@ import org.kitteh.irc.lib.mbassador.subscription.SubscriptionContext;
  */
 public class MessageDispatcher extends AbstractSubscriptionContextAware implements IMessageDispatcher {
 
-    private final IHandlerInvocation invocation;
+    private final IHandlerInvocation<Object, Object> invocation;
 
-    public MessageDispatcher(SubscriptionContext context, IHandlerInvocation invocation) {
+    public MessageDispatcher(SubscriptionContext context, IHandlerInvocation<Object, Object> invocation) {
         super(context);
         this.invocation = invocation;
     }
 
     @Override
-    public void dispatch(final MessagePublication publication, final Object message, final Iterable listeners){
+    public void dispatch(final MessagePublication publication, final Object message, final Iterable<?> listeners){
         publication.markDispatched();
         for (Object listener : listeners) {
             getInvocation().invoke(listener, message, publication);
@@ -32,7 +32,7 @@ public class MessageDispatcher extends AbstractSubscriptionContextAware implemen
     }
 
     @Override
-    public IHandlerInvocation getInvocation() {
+    public IHandlerInvocation<Object, Object> getInvocation() {
         return invocation;
     }
 }

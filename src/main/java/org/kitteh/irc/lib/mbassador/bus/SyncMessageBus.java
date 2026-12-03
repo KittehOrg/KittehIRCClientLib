@@ -17,7 +17,7 @@ import org.kitteh.irc.lib.mbassador.bus.publication.IPublicationCommand;
  * @param <T> The type of message this bus consumes
  */
 public class SyncMessageBus<T> extends AbstractPubSubSupport<T> implements PubSubSupport<T>, ErrorHandlingSupport, GenericMessagePublicationSupport<T,
-        SyncMessageBus.SyncPostCommand> {
+        SyncMessageBus<T>.SyncPostCommand> {
 
     /**
      * Default constructor using default setup. super() will also add a default publication error logger

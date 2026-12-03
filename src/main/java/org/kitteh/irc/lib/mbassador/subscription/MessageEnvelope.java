@@ -16,6 +16,7 @@ public class MessageEnvelope {
         this.message = message;
     }
 
+    @SuppressWarnings("unchecked") // Caller names the message type; an envelope holds any of the handler's message types
     public <T> T getMessage() {
         return (T) message;
     }

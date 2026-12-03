@@ -71,7 +71,7 @@ public @interface Handler {
      *
      * @return The invocation class
      */
-    Class<? extends HandlerInvocation> invocation() default ReflectiveHandlerInvocation.class;
+    Class<? extends HandlerInvocation<?, ?>> invocation() default ReflectiveHandlerInvocation.class;
 
 
 }

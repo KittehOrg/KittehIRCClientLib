@@ -11,9 +11,9 @@ import org.kitteh.irc.lib.mbassador.subscription.AbstractSubscriptionContextAwar
  */
 public class SynchronizedHandlerInvocation extends AbstractSubscriptionContextAware implements IHandlerInvocation<Object,Object>  {
 
-    private IHandlerInvocation delegate;
+    private final IHandlerInvocation<Object, Object> delegate;
 
-    public SynchronizedHandlerInvocation(IHandlerInvocation delegate) {
+    public SynchronizedHandlerInvocation(IHandlerInvocation<Object, Object> delegate) {
         super(delegate.getContext());
         this.delegate = delegate;
     }

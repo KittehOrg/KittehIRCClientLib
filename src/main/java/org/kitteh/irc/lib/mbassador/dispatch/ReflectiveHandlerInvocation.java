@@ -13,7 +13,7 @@ import java.lang.reflect.Method;
  * @author bennidi
  *         Date: 11/23/12
  */
-public class ReflectiveHandlerInvocation extends HandlerInvocation{
+public class ReflectiveHandlerInvocation extends HandlerInvocation<Object, Object> {
 
     public ReflectiveHandlerInvocation(SubscriptionContext context) {
         super(context);

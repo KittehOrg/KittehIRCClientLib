@@ -47,7 +47,7 @@ public class MessageListener<T> {
     }
 
 
-    public boolean isFromListener(Class listener){
+    public boolean isFromListener(Class<?> listener){
         return listenerDefinition.equals(listener);
     }
 
@@ -55,7 +55,7 @@ public class MessageListener<T> {
         return listenerAnnotation != null && listenerAnnotation.references().equals(References.Strong);
     }
 
-    public MessageListener addHandlers(Collection<? extends MessageHandler> c) {
+    public MessageListener<T> addHandlers(Collection<? extends MessageHandler> c) {
         handlers.addAll(c);
         return this;
     }

@@ -43,16 +43,16 @@ public class MessageHandler {
          */
         public static final Map<String, Object> Create(Method handler,
                                                        Handler handlerConfig,
-                                                       IMessageFilter[] filter,
-                                                       MessageListener listenerConfig){
+                                                       IMessageFilter<?>[] filter,
+                                                       MessageListener<?> listenerConfig){
             if(handler == null){
                 throw new IllegalArgumentException("The message handler configuration may not be null");
             }
             if(filter == null){
-                filter = new IMessageFilter[]{};
+                filter = new IMessageFilter<?>[]{};
             }
             Enveloped enveloped = ReflectionUtils.getAnnotation( handler, Enveloped.class );
-            Class[] handledMessages = enveloped != null
+            Class<?>[] handledMessages = enveloped != null
                     ? enveloped.messages()
                     : handler.getParameterTypes();
             handler.setAccessible(true);
@@ -74,21 +74,21 @@ public class MessageHandler {
 
     private final Method handler;
 
-    private final IMessageFilter[] filter;
+    private final IMessageFilter<?>[] filter;
 
     private final int priority;
 
-    private final Class<? extends HandlerInvocation> invocation;
+    private final Class<? extends HandlerInvocation<?, ?>> invocation;
 
     private final Invoke invocationMode;
 
     private final boolean isEnvelope;
 
-    private final Class[] handledMessages;
+    private final Class<?>[] handledMessages;
 
     private final boolean acceptsSubtypes;
 
-    private final MessageListener listenerConfig;
+    private final MessageListener<?> listenerConfig;
 
     private final boolean isSynchronized;
 
@@ -97,15 +97,18 @@ public class MessageHandler {
         super();
         validate(properties);
         this.handler = (Method)properties.get(Properties.HandlerMethod);
-        this.filter = (IMessageFilter[])properties.get(Properties.Filter);
+        this.filter = (IMessageFilter<?>[])properties.get(Properties.Filter);
         this.priority = (Integer)properties.get(Properties.Priority);
-        this.invocation = (Class<? extends HandlerInvocation>)properties.get(Properties.Invocation);
+        // Properties.Create stores Handler#invocation(), which is declared with this type
+        @SuppressWarnings("unchecked")
+        Class<? extends HandlerInvocation<?, ?>> invocation = (Class<? extends HandlerInvocation<?, ?>>)properties.get(Properties.Invocation);
+        this.invocation = invocation;
         this.invocationMode = (Invoke)properties.get(Properties.InvocationMode);
         this.isEnvelope = (Boolean)properties.get(Properties.Enveloped);
         this.acceptsSubtypes = (Boolean)properties.get(Properties.AcceptSubtypes);
-        this.listenerConfig = (MessageListener)properties.get(Properties.Listener);
+        this.listenerConfig = (MessageListener<?>)properties.get(Properties.Listener);
         this.isSynchronized = (Boolean)properties.get(Properties.IsSynchronized);
-        this.handledMessages = (Class[])properties.get(Properties.HandledMessages);
+        this.handledMessages = (Class<?>[])properties.get(Properties.HandledMessages);
     }
 
     private void validate(Map<String, Object> properties){
@@ -123,7 +126,7 @@ public class MessageHandler {
         };
         // ensure types match
         for(Object[] property : expectedProperties){
-            if (properties.get(property[0]) == null || !((Class)property[1]).isAssignableFrom(properties.get(property[0]).getClass()))
+            if (properties.get(property[0]) == null || !((Class<?>)property[1]).isAssignableFrom(properties.get(property[0]).getClass()))
                 throw new IllegalArgumentException("Property " + property[0] + " was expected to be not null and of type " + property[1]
                         + " but was: " + properties.get(property[0]));
         }
@@ -141,7 +144,7 @@ public class MessageHandler {
         return listenerConfig.useStrongReferences();
     }
 
-    public boolean isFromListener(Class listener){
+    public boolean isFromListener(Class<?> listener){
         return listenerConfig.isFromListener(listener);
     }
 
@@ -161,11 +164,11 @@ public class MessageHandler {
         return handler;
     }
 
-    public IMessageFilter[] getFilter() {
+    public IMessageFilter<?>[] getFilter() {
         return filter;
     }
 
-    public Class[] getHandledMessages() {
+    public Class<?>[] getHandledMessages() {
         return handledMessages;
     }
 
@@ -173,7 +176,7 @@ public class MessageHandler {
         return isEnvelope;
     }
 
-    public Class<? extends HandlerInvocation> getHandlerInvocation(){
+    public Class<? extends HandlerInvocation<?, ?>> getHandlerInvocation(){
         return invocation;
     }
 

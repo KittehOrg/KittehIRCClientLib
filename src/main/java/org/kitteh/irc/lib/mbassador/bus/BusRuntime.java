@@ -17,21 +17,22 @@ import java.util.Map;
  */
 public class BusRuntime {
 
-    private PubSubSupport provider;
+    private final PubSubSupport<?> provider;
 
     private Map<String, Object> properties = new HashMap<String, Object>();
 
-    public BusRuntime(PubSubSupport provider) {
+    public BusRuntime(PubSubSupport<?> provider) {
         this.provider = provider;
     }
 
+    @SuppressWarnings("unchecked") // Caller names the property's type; properties are stored untyped
     public <T> T get(String key){
          if(!contains(key))
              throw new MissingPropertyException("The property " + key + " is not available in this runtime");
          else return (T) properties.get(key);
      }
 
-    public PubSubSupport getProvider(){
+    public PubSubSupport<?> getProvider(){
         return provider;
     }
 

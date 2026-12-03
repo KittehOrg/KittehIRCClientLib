@@ -12,13 +12,13 @@ import java.util.concurrent.ExecutorService;
  * @author bennidi
  *         Date: 11/23/12
  */
-public class AsynchronousHandlerInvocation extends AbstractSubscriptionContextAware implements IHandlerInvocation {
+public class AsynchronousHandlerInvocation extends AbstractSubscriptionContextAware implements IHandlerInvocation<Object, Object> {
 
-    private final IHandlerInvocation delegate;
+    private final IHandlerInvocation<Object, Object> delegate;
 
     private final ExecutorService executor;
 
-    public AsynchronousHandlerInvocation(IHandlerInvocation delegate) {
+    public AsynchronousHandlerInvocation(IHandlerInvocation<Object, Object> delegate) {
         super(delegate.getContext());
         this.delegate = delegate;
         this.executor = delegate.getContext().getRuntime().get(IBusConfiguration.Properties.AsynchronousHandlerExecutor);

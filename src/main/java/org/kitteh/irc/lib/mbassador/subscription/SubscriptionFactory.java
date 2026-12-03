@@ -30,7 +30,7 @@ public class SubscriptionFactory {
         try {
             Collection<IPublicationErrorHandler> errorHandlers = runtime.get(IBusConfiguration.Properties.PublicationErrorHandlers);
             SubscriptionContext context = new SubscriptionContext(runtime, handlerMetadata, errorHandlers);
-            IHandlerInvocation invocation = buildInvocationForHandler(context);
+            IHandlerInvocation<Object, Object> invocation = buildInvocationForHandler(context);
             IMessageDispatcher dispatcher = buildDispatcher(context, invocation);
             return new Subscription(context, dispatcher, handlerMetadata.useStrongReferences()
                 ? new StrongConcurrentSet<Object>()
@@ -42,8 +42,8 @@ public class SubscriptionFactory {
         }
     }
 
-    protected IHandlerInvocation buildInvocationForHandler(SubscriptionContext context) throws MessageBusException {
-        IHandlerInvocation invocation = createBaseHandlerInvocation(context);
+    protected IHandlerInvocation<Object, Object> buildInvocationForHandler(SubscriptionContext context) throws MessageBusException {
+        IHandlerInvocation<Object, Object> invocation = createBaseHandlerInvocation(context);
         if(context.getHandler().isSynchronized()){
             invocation = new SynchronizedHandlerInvocation(invocation);
         }
@@ -53,7 +53,7 @@ public class SubscriptionFactory {
         return invocation;
     }
 
-    protected IMessageDispatcher buildDispatcher(SubscriptionContext context, IHandlerInvocation invocation) throws MessageBusException {
+    protected IMessageDispatcher buildDispatcher(SubscriptionContext context, IHandlerInvocation<Object, Object> invocation) throws MessageBusException {
         IMessageDispatcher dispatcher = new MessageDispatcher(context, invocation);
         if (context.getHandler().isEnveloped()) {
             dispatcher = new EnvelopedMessageDispatcher(dispatcher);
@@ -64,14 +64,17 @@ public class SubscriptionFactory {
         return dispatcher;
     }
 
-    protected IHandlerInvocation createBaseHandlerInvocation(SubscriptionContext context) throws MessageBusException {
-        Class<? extends HandlerInvocation> invocation = context.getHandler().getHandlerInvocation();
+    protected IHandlerInvocation<Object, Object> createBaseHandlerInvocation(SubscriptionContext context) throws MessageBusException {
+        Class<? extends HandlerInvocation<?, ?>> invocation = context.getHandler().getHandlerInvocation();
         if(invocation.isMemberClass() && !Modifier.isStatic(invocation.getModifiers())){
             throw new MessageBusException("The handler invocation must be top level class or nested STATIC inner class");
         }
         try {
-            Constructor<? extends IHandlerInvocation> constructor = invocation.getConstructor(SubscriptionContext.class);
-            return constructor.newInstance(context);
+            Constructor<? extends HandlerInvocation<?, ?>> constructor = invocation.getConstructor(SubscriptionContext.class);
+            // Invocations are called reflectively with any listener and message, whatever their declared type arguments
+            @SuppressWarnings("unchecked")
+            IHandlerInvocation<Object, Object> created = (IHandlerInvocation<Object, Object>) constructor.newInstance(context);
+            return created;
         } catch (NoSuchMethodException e) {
             throw new MessageBusException("The provided handler invocation did not specify the necessary constructor "
                     + invocation.getSimpleName() + "(SubscriptionContext);", e);

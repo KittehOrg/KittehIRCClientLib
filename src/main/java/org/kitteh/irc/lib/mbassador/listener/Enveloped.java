@@ -23,7 +23,7 @@ public @interface Enveloped {
      *
      * @return The message types to dispatch to the handler
      */
-    Class[] messages();
+    Class<?>[] messages();
 
 
 }

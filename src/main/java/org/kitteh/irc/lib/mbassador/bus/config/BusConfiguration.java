@@ -25,6 +25,7 @@ public class BusConfiguration implements IBusConfiguration {
     }
 
     @Override
+    @SuppressWarnings("unchecked") // Caller names the property's type; properties are stored untyped
     public <T> T getProperty(String name, T defaultValue) {
         return properties.containsKey(name) ? (T) properties.get(name) : defaultValue;
     }
@@ -36,7 +37,7 @@ public class BusConfiguration implements IBusConfiguration {
 
     @Override
     public <T extends Feature> T getFeature(Class<T> feature) {
-        return (T) properties.get(feature);
+        return feature.cast(properties.get(feature));
     }
 
     @Override

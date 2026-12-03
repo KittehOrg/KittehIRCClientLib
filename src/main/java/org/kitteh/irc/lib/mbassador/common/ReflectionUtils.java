@@ -52,8 +52,8 @@ public class ReflectionUtils
     * @param subclass The class to start searching from
     * @return The bottom-most override, or null if none exists below the method's declaring class
     */
-    public static Method getOverridingMethod( final Method overridingMethod, final Class subclass ) {
-        Class current = subclass;
+    public static Method getOverridingMethod( final Method overridingMethod, final Class<?> subclass ) {
+        Class<?> current = subclass;
         while ( !current.equals( overridingMethod.getDeclaringClass() ) ) {
             try {
                 return current.getDeclaredMethod( overridingMethod.getName(), overridingMethod.getParameterTypes() );
@@ -72,8 +72,8 @@ public class ReflectionUtils
      * @param from The root class to start with
      * @return A set of classes, each representing a super type of the root class
      */
-    public static Class[] getSuperTypes(Class from) {
-        ArrayList<Class> superclasses = new ArrayList<Class>();
+    public static Class<?>[] getSuperTypes(Class<?> from) {
+        ArrayList<Class<?>> superclasses = new ArrayList<>();
 
         collectInterfaces( from, superclasses );
         while ( !from.equals( Object.class ) && !from.isInterface() ) {
@@ -82,13 +82,13 @@ public class ReflectionUtils
             collectInterfaces( from, superclasses );
         }
 
-        final Class[] classes = new Class[superclasses.size()];
+        final Class<?>[] classes = new Class<?>[superclasses.size()];
         superclasses.toArray(classes);
         return classes;
     }
 
-    public static void collectInterfaces( Class from, Collection<Class> accumulator ) {
-        for ( Class intface : from.getInterfaces() ) {
+    public static void collectInterfaces( Class<?> from, Collection<? super Class<?>> accumulator ) {
+        for ( Class<?> intface : from.getInterfaces() ) {
             accumulator.add( intface );
             collectInterfaces( intface, accumulator );
         }
@@ -146,8 +146,8 @@ public class ReflectionUtils
             return false;
         }
 
-        Class[] superClassMethodParameters = superclassMethod.getParameterTypes();
-        Class[] subClassMethodParameters = subclassMethod.getParameterTypes();
+        Class<?>[] superClassMethodParameters = superclassMethod.getParameterTypes();
+        Class<?>[] subClassMethodParameters = subclassMethod.getParameterTypes();
         // method must specify the same number of parameters
         //the parameters must occur in the exact same order
         for ( int i = 0; i < subClassMethodParameters.length; i++ ) {

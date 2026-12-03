@@ -20,12 +20,12 @@ public class Filters {
      * NOTE: The same functionality (with better performance) is achieved using {@code rejectSubtypes = true}
      * in the {@link Handler} annotation
      */
-    public static final class RejectSubtypes implements IMessageFilter {
+    public static final class RejectSubtypes implements IMessageFilter<Object> {
 
         @Override
         public boolean accepts(final Object event, final SubscriptionContext context) {
             final MessageHandler metadata = context.getHandler();
-            for (Class handledMessage : metadata.getHandledMessages()) {
+            for (Class<?> handledMessage : metadata.getHandledMessages()) {
                 if (handledMessage.equals(event.getClass())) {
                     return true;
                 }
@@ -40,12 +40,12 @@ public class Filters {
      * Example: If the handler handles Object.class the filter accepts
      * all objects except any direct instance of Object.class {@code new Object()}
      */
-    public static final class SubtypesOnly implements IMessageFilter{
+    public static final class SubtypesOnly implements IMessageFilter<Object> {
 
         @Override
         public boolean accepts(final Object message, final SubscriptionContext context) {
             final MessageHandler metadata = context.getHandler();
-            for(Class acceptedClasses : metadata.getHandledMessages()){
+            for(Class<?> acceptedClasses : metadata.getHandledMessages()){
                 if(acceptedClasses.isAssignableFrom(message.getClass())
                         && ! acceptedClasses.equals(message.getClass()))
                     return true;

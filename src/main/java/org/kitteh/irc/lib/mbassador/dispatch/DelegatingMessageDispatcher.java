@@ -24,7 +24,7 @@ public abstract class DelegatingMessageDispatcher extends AbstractSubscriptionCo
     }
 
     @Override
-    public IHandlerInvocation getInvocation() {
+    public IHandlerInvocation<Object, Object> getInvocation() {
         return delegate.getInvocation();
     }
 }

@@ -44,7 +44,7 @@ public class Subscription {
      * @param listener The listener class
      * @return true if this subscription manages a handler of the listener class
      */
-    public boolean belongsTo(Class listener){
+    public boolean belongsTo(Class<?> listener){
         return context.getHandler().isFromListener(listener);
     }
 
@@ -68,7 +68,7 @@ public class Subscription {
         return context.getHandler().handlesMessage(messageType);
     }
 
-    public Class[] getHandledMessageTypes(){
+    public Class<?>[] getHandledMessageTypes(){
         return context.getHandler().getHandledMessages();
     }
 

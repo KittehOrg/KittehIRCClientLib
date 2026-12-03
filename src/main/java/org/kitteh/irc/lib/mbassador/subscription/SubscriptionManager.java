@@ -28,16 +28,16 @@ public class SubscriptionManager {
     // All subscriptions per message type
     // This is the primary list for dispatching a specific message
     // write access is synchronized and happens only when a listener of a specific class is registered the first time
-    private final Map<Class, ArrayList<Subscription>> subscriptionsPerMessage;
+    private final Map<Class<?>, ArrayList<Subscription>> subscriptionsPerMessage;
 
     // All subscriptions per messageHandler type
     // This map provides fast access for subscribing and unsubscribing
     // write access is synchronized and happens very infrequently
     // once a collection of subscriptions is stored it does not change
-    private final Map<Class, Subscription[]> subscriptionsPerListener;
+    private final Map<Class<?>, Subscription[]> subscriptionsPerListener;
 
     // Remember already processed classes that do not contain any message handlers
-    private final StrongConcurrentSet<Class> nonListeners = new StrongConcurrentSet<Class>();
+    private final StrongConcurrentSet<Class<?>> nonListeners = new StrongConcurrentSet<>();
 
     // This factory is used to create specialized subscriptions based on the given message handler configuration
     // It can be customized by implementing the getSubscriptionFactory() method
@@ -53,8 +53,8 @@ public class SubscriptionManager {
         this.subscriptionFactory = subscriptionFactory;
         this.runtime = runtime;
 
-        subscriptionsPerMessage = new HashMap<Class, ArrayList<Subscription>>(256);
-        subscriptionsPerListener = new HashMap<Class, Subscription[]>(256);
+        subscriptionsPerMessage = new HashMap<>(256);
+        subscriptionsPerListener = new HashMap<>(256);
     }
 
 
@@ -172,7 +172,7 @@ public class SubscriptionManager {
 
     // obtain the set of subscriptions for the given message type
     // Note: never returns null!
-    public Collection<Subscription> getSubscriptionsByMessageType(Class messageType) {
+    public Collection<Subscription> getSubscriptionsByMessageType(Class<?> messageType) {
         Set<Subscription> subscriptions = new TreeSet<Subscription>(Subscription.SubscriptionByPriorityDesc);
         ReadLock readLock = readWriteLock.readLock();
         try {
@@ -185,9 +185,9 @@ public class SubscriptionManager {
                 subscriptions.addAll(subsPerMessage);
             }
 
-            Class[] types = ReflectionUtils.getSuperTypes(messageType);
+            Class<?>[] types = ReflectionUtils.getSuperTypes(messageType);
             for (int i=0, n=types.length; i<n; i++) {
-                Class eventSuperType = types[i];
+                Class<?> eventSuperType = types[i];
                 
                 ArrayList<Subscription> subs = subscriptionsPerMessage.get(eventSuperType);
                 if (subs != null) {

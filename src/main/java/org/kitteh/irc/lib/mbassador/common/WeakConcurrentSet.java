@@ -36,7 +36,7 @@ public class WeakConcurrentSet<T> extends AbstractConcurrentSet<T>{
                 try{
                     writelock.lock();
                     do {
-                        ISetEntry orphaned = current;
+                        ISetEntry<T> orphaned = current;
                         current = current.next();
                         if (orphaned  == head) {
                             head = head.next();

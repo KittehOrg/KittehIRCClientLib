@@ -13,7 +13,7 @@ import org.kitteh.irc.lib.mbassador.listener.IMessageFilter;
  */
 public final class FilteredMessageDispatcher extends DelegatingMessageDispatcher {
 
-    private final IMessageFilter[] filter;
+    private final IMessageFilter<?>[] filter;
 
     public FilteredMessageDispatcher(IMessageDispatcher dispatcher) {
         super(dispatcher);
@@ -25,8 +25,8 @@ public final class FilteredMessageDispatcher extends DelegatingMessageDispatcher
         if (filter == null) {
             return true;
         } else {
-            for (IMessageFilter aFilter : filter) {
-                if (!aFilter.accepts(message, getContext())) {
+            for (IMessageFilter<?> aFilter : filter) {
+                if (!accepts(aFilter, message)) {
                     return false;
                 }
             }
@@ -35,8 +35,14 @@ public final class FilteredMessageDispatcher extends DelegatingMessageDispatcher
     }
 
 
+    // A filter is expected to be declared for the handler's message type; a mismatch fails inside the filter, as before
+    @SuppressWarnings("unchecked")
+    private boolean accepts(IMessageFilter<?> aFilter, Object message) {
+        return ((IMessageFilter<Object>) aFilter).accepts(message, getContext());
+    }
+
     @Override
-    public void dispatch(MessagePublication publication, Object message, Iterable listeners){
+    public void dispatch(MessagePublication publication, Object message, Iterable<?> listeners){
         if (passesFilter(message)) {
             getDelegate().dispatch(publication, message, listeners);
         }

@@ -186,8 +186,7 @@ public abstract class AbstractConcurrentSet<T> implements Set<T> {
         if (getClass() != obj.getClass()) {
             return false;
         }
-        @SuppressWarnings("rawtypes")
-        AbstractConcurrentSet other = (AbstractConcurrentSet) obj;
+        AbstractConcurrentSet<?> other = (AbstractConcurrentSet<?>) obj;
         if (this.ID != other.ID) {
             return false;
         }

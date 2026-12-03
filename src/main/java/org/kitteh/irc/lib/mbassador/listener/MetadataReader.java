@@ -29,18 +29,18 @@ public class MetadataReader {
     };
 
     // cache already created filter instances
-    private final Map<Class<? extends IMessageFilter>, IMessageFilter> filterCache = new HashMap<Class<? extends IMessageFilter>, IMessageFilter>();
+    private final Map<Class<? extends IMessageFilter<?>>, IMessageFilter<?>> filterCache = new HashMap<>();
 
     // retrieve all instances of filters associated with the given subscription
-    private IMessageFilter[] getFilter(Method method, Handler subscription) {
+    private IMessageFilter<?>[] getFilter(Method method, Handler subscription) {
         Filter[] filterDefinitions = collectFilters(method, subscription);
         if (filterDefinitions.length == 0) {
             return null;
         }
-        IMessageFilter[] filters = new IMessageFilter[filterDefinitions.length];
+        IMessageFilter<?>[] filters = new IMessageFilter<?>[filterDefinitions.length];
         int i = 0;
         for (Filter filterDef : filterDefinitions) {
-            IMessageFilter filter = filterCache.get(filterDef.value());
+            IMessageFilter<?> filter = filterCache.get(filterDef.value());
             if (filter == null) {
                 try {
                     filter = filterDef.value().newInstance();
@@ -75,8 +75,8 @@ public class MetadataReader {
 
     // get all listeners defined by the given class (includes
     // listeners defined in super classes)
-    public MessageListener getMessageListener(Class target) {
-        MessageListener listenerMetadata = new MessageListener(target);
+    public <T> MessageListener<T> getMessageListener(Class<T> target) {
+        MessageListener<T> listenerMetadata = new MessageListener<>(target);
         // get all handlers (this will include all (inherited) methods directly annotated using @Handler)
         Method[] allHandlers = ReflectionUtils.getMethods(AllMessageHandlers, target);
         final int length = allHandlers.length;
