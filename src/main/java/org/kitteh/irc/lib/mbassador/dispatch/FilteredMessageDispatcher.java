@@ -34,7 +34,6 @@ public final class FilteredMessageDispatcher extends DelegatingMessageDispatcher
         }
     }
 
-
     // A filter is expected to be declared for the handler's message type; a mismatch fails inside the filter, as before
     @SuppressWarnings("unchecked")
     private boolean accepts(IMessageFilter<?> aFilter, Object message) {

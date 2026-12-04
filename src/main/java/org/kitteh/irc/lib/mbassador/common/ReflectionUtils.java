@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * Reflection utilities for finding methods, super types and annotations.
@@ -17,8 +18,8 @@ import java.util.Set;
  */
 public class ReflectionUtils
 {
-    public static Method[] getMethods(IPredicate<Method> condition, Class<?> target) {
-        ArrayList<Method> methods = new ArrayList<Method>();
+    public static Method[] getMethods(Predicate<Method> condition, Class<?> target) {
+        ArrayList<Method> methods = new ArrayList<>();
 
         getMethods(condition, target, methods);
 
@@ -27,10 +28,10 @@ public class ReflectionUtils
         return array;
     }
 
-    public static void getMethods(IPredicate<Method> condition, Class<?> target, ArrayList<Method> methods) {
+    public static void getMethods(Predicate<Method> condition, Class<?> target, ArrayList<Method> methods) {
         try {
             for ( Method method : target.getDeclaredMethods() ) {
-                if ( condition.apply( method ) ) {
+                if ( condition.test( method ) ) {
                     methods.add( method );
                 }
             }
@@ -95,12 +96,8 @@ public class ReflectionUtils
     }
 
     public static boolean containsOverridingMethod( final Method[] allMethods, final Method methodToCheck ) {
-        final int length = allMethods.length;
-        Method method;
-        for (int i = 0; i < length; i++) {
-            method = allMethods[i];
-
-            if ( isOverriddenBy( methodToCheck, method ) ) {
+        for (Method method : allMethods) {
+            if (isOverriddenBy(methodToCheck, method)) {
                 return true;
             }
         }
@@ -133,7 +130,7 @@ public class ReflectionUtils
     }
 
     public static <A extends Annotation> A getAnnotation( AnnotatedElement from, Class<A> annotationType){
-       return getAnnotation(from, annotationType, new HashSet<AnnotatedElement>());
+       return getAnnotation(from, annotationType, new HashSet<>());
     }
 
     private static boolean isOverriddenBy( Method superclassMethod, Method subclassMethod ) {

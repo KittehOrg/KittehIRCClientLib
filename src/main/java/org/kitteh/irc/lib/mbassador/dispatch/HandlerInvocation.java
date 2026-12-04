@@ -15,7 +15,6 @@ import org.kitteh.irc.lib.mbassador.subscription.SubscriptionContext;
  */
 public abstract class HandlerInvocation<HANDLER, MESSAGE> extends AbstractSubscriptionContextAware implements IHandlerInvocation<HANDLER, MESSAGE>{
 
-
     public HandlerInvocation(SubscriptionContext context) {
         super(context);
     }

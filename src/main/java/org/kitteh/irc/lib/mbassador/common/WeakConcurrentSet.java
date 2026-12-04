@@ -1,6 +1,8 @@
 package org.kitteh.irc.lib.mbassador.common;
 
 
+import org.jspecify.annotations.NonNull;
+
 import java.lang.ref.WeakReference;
 import java.util.Iterator;
 import java.util.WeakHashMap;
@@ -18,11 +20,11 @@ public class WeakConcurrentSet<T> extends AbstractConcurrentSet<T>{
 
 
     public WeakConcurrentSet() {
-        super(new WeakHashMap<T, ISetEntry<T>>());
+        super(new WeakHashMap<>());
     }
 
-    public Iterator<T> iterator() {
-        return new Iterator<T>() {
+    public @NonNull Iterator<T> iterator() {
+        return new Iterator<>() {
 
             // the current listelement of this iterator
             // used to keep track of the iteration process
@@ -90,31 +92,26 @@ public class WeakConcurrentSet<T> extends AbstractConcurrentSet<T>{
 
     @Override
     protected Entry<T> createEntry(T value, Entry<T> next) {
-        return next != null ? new WeakEntry<T>(value, next) : new WeakEntry<T>(value);
+        return next != null ? new WeakEntry<>(value, next) : new WeakEntry<>(value);
     }
-
 
     public static class WeakEntry<T> extends Entry<T> {
 
-        private WeakReference<T> value;
+        private final WeakReference<T> value;
 
         private WeakEntry(T value, Entry<T> next) {
             super(next);
-            this.value = new WeakReference<T>(value);
+            this.value = new WeakReference<>(value);
         }
 
         private WeakEntry(T value) {
             super();
-            this.value = new WeakReference<T>(value);
+            this.value = new WeakReference<>(value);
         }
 
         @Override
         public T getValue() {
             return value.get();
         }
-
-
-
-
     }
 }

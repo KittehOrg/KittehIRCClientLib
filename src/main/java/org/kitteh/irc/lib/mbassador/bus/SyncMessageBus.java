@@ -23,7 +23,7 @@ public class SyncMessageBus<T> extends AbstractPubSubSupport<T> implements PubSu
      * Default constructor using default setup. super() will also add a default publication error logger
      */
     public SyncMessageBus() {
-        super(new BusConfiguration().addFeature(Feature.SyncPubSub.Default()));
+        super(new BusConfiguration().addFeature(Feature.SyncPubSub.defaults()));
     }
 
     /**
@@ -32,7 +32,7 @@ public class SyncMessageBus<T> extends AbstractPubSubSupport<T> implements PubSu
      * @param errorHandler The handler to be notified of publication errors
      */
     public SyncMessageBus(IPublicationErrorHandler errorHandler) {
-        super(new BusConfiguration().addFeature(Feature.SyncPubSub.Default()).addPublicationErrorHandler(errorHandler));
+        super(new BusConfiguration().addFeature(Feature.SyncPubSub.defaults()).addPublicationErrorHandler(errorHandler));
     }
 
     /**
@@ -54,9 +54,7 @@ public class SyncMessageBus<T> extends AbstractPubSubSupport<T> implements PubSu
                                                          .setCause(e)
                                                          .setPublication(publication));
         }
-        finally{
-            return publication;
-        }
+        return publication;
     }
 
     @Override
@@ -66,7 +64,7 @@ public class SyncMessageBus<T> extends AbstractPubSubSupport<T> implements PubSu
 
     public class SyncPostCommand implements IPublicationCommand {
 
-        private T message;
+        private final T message;
 
         public SyncPostCommand(T message) {
             this.message = message;

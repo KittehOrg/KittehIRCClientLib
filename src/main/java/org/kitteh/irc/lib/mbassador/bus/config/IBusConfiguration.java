@@ -10,8 +10,7 @@ import java.util.Collection;
  * are grouped into {@link Feature}.
  * <p>
  * Each bus will look for the features it requires and configure them according to the provided configuration.
- * If a required feature is not found the bus will publish a {@link ConfigurationError}
- * to the {@link ConfigurationErrorHandler}
+ * If a required feature is not found the bus constructor throws a {@link ConfigurationError}.
  *
  * @author bennidi.
  */
@@ -80,7 +79,6 @@ public interface IBusConfiguration{
      */
     Collection<IPublicationErrorHandler> getRegisteredPublicationErrorHandlers();
 
-
     /**
      * A collection of properties commonly used by different parts of the library.
      *
@@ -89,9 +87,9 @@ public interface IBusConfiguration{
      */
     final class Properties {
 
-        public static final String BusId = "bus.id";
-        public static final String PublicationErrorHandlers = "bus.handlers.error";
-        public static final String AsynchronousHandlerExecutor = "bus.handlers.async-executor";
+        public static final String BUS_ID = "bus.id";
+        public static final String PUBLICATION_ERROR_HANDLERS = "bus.handlers.error";
+        public static final String ASYNCHRONOUS_HANDLER_EXECUTOR = "bus.handlers.async-executor";
 
     }
 }

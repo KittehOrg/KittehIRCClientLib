@@ -14,7 +14,6 @@ import java.util.Collection;
 
 public interface ErrorHandlingSupport {
 
-
     /**
      * Get all registered instances of {@link IPublicationErrorHandler}
      *

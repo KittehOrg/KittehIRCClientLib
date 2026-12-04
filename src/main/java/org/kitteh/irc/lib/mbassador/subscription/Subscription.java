@@ -29,8 +29,7 @@ public class Subscription {
 
     private final SubscriptionContext context;
 
-    private final CopyOnWriteArrayList<Runnable> onSubscription = new CopyOnWriteArrayList<Runnable>();
-
+    private final CopyOnWriteArrayList<Runnable> onSubscription = new CopyOnWriteArrayList<>();
 
     Subscription(SubscriptionContext context, IMessageDispatcher dispatcher, Collection<Object> listeners) {
         this.context = context;
@@ -72,7 +71,6 @@ public class Subscription {
         return context.getHandler().getHandledMessages();
     }
 
-
     public void publish(MessagePublication publication, Object message){
         if(!listeners.isEmpty())
             dispatcher.dispatch(publication, message, listeners);
@@ -81,7 +79,6 @@ public class Subscription {
     public int getPriority() {
         return context.getHandler().getPriority();
     }
-
 
     public void subscribe(Object o) {
         listeners.add(o);
@@ -103,14 +100,10 @@ public class Subscription {
         return new Handle();
     }
 
-    public static final Comparator<Subscription> SubscriptionByPriorityDesc = new Comparator<Subscription>() {
-        @Override
-        public int compare(Subscription o1, Subscription o2) {
-            int byPriority = ((Integer)o2.getPriority()).compareTo(o1.getPriority());
-            return byPriority == 0 ? o2.id.compareTo(o1.id) : byPriority;
-        }
+    public static final Comparator<Subscription> SUBSCRIPTION_BY_PRIORITY_DESC = (o1, o2) -> {
+        int byPriority = Integer.compare(o2.getPriority(), o1.getPriority());
+        return byPriority == 0 ? o2.id.compareTo(o1.id) : byPriority;
     };
-
 
     /**
      * A handle exposes specific functionality of a subscription to be used by clients.
@@ -129,6 +122,5 @@ public class Subscription {
         }
 
     }
-
 
 }

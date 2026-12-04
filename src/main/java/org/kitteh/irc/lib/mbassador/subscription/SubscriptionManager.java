@@ -140,17 +140,12 @@ public class SubscriptionManager {
             Subscription[] subscriptionsByListener = getSubscriptionsByListener(listener);
 
             if (subscriptionsByListener == null) {
-                for (int i=0, n=subscriptions.length; i<n; i++) {
-                    Subscription subscription = subscriptions[i];
+                for (Subscription subscription : subscriptions) {
                     subscription.subscribe(listener);
 
                     for (Class<?> messageType : subscription.getHandledMessageTypes()) {
                         // associate a subscription with a message type
-                        ArrayList<Subscription> subscriptions2 = subscriptionsPerMessage.get(messageType);
-                        if (subscriptions2 == null) {
-                            subscriptions2 = new ArrayList<Subscription>(8);
-                            subscriptionsPerMessage.put(messageType, subscriptions2);
-                        }
+                        ArrayList<Subscription> subscriptions2 = subscriptionsPerMessage.computeIfAbsent(messageType, k -> new ArrayList<>(8));
                         subscriptions2.add(subscription);
                     }
                 }
@@ -160,8 +155,7 @@ public class SubscriptionManager {
             // the rare case when multiple threads concurrently subscribed the same class for the first time
             // one will be first, all others will subscribe to the newly created subscriptions
             else {
-                for (int i=0, n=subscriptionsByListener.length; i<n; i++) {
-                    Subscription existingSubscription = subscriptionsByListener[i];
+                for (Subscription existingSubscription : subscriptionsByListener) {
                     existingSubscription.subscribe(listener);
                 }
             }
@@ -173,12 +167,11 @@ public class SubscriptionManager {
     // obtain the set of subscriptions for the given message type
     // Note: never returns null!
     public Collection<Subscription> getSubscriptionsByMessageType(Class<?> messageType) {
-        Set<Subscription> subscriptions = new TreeSet<Subscription>(Subscription.SubscriptionByPriorityDesc);
+        Set<Subscription> subscriptions = new TreeSet<>(Subscription.SUBSCRIPTION_BY_PRIORITY_DESC);
         ReadLock readLock = readWriteLock.readLock();
         try {
             readLock.lock();
 
-            Subscription subscription;
             ArrayList<Subscription> subsPerMessage = subscriptionsPerMessage.get(messageType);
 
             if (subsPerMessage != null) {
@@ -186,14 +179,10 @@ public class SubscriptionManager {
             }
 
             Class<?>[] types = ReflectionUtils.getSuperTypes(messageType);
-            for (int i=0, n=types.length; i<n; i++) {
-                Class<?> eventSuperType = types[i];
-                
+            for (Class<?> eventSuperType : types) {
                 ArrayList<Subscription> subs = subscriptionsPerMessage.get(eventSuperType);
                 if (subs != null) {
-                    for (int j = 0,m=subs.size(); j<m; j++) {
-                        subscription = subs.get(j);
-
+                    for (Subscription subscription : subs) {
                         if (subscription.handlesMessageType(messageType)) {
                             subscriptions.add(subscription);
                         }

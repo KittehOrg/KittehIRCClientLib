@@ -1,6 +1,5 @@
 package org.kitteh.irc.lib.mbassador.listener;
 
-import org.kitteh.irc.lib.mbassador.common.IPredicate;
 import org.kitteh.irc.lib.mbassador.common.ReflectionUtils;
 import org.kitteh.irc.lib.mbassador.subscription.MessageEnvelope;
 
@@ -9,11 +8,12 @@ import java.lang.annotation.Repeatable;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 
 /**
  * The metadata reader is responsible for parsing and validating message handler configurations.
@@ -24,15 +24,10 @@ import java.util.Set;
 public class MetadataReader {
 
     //  This predicate is used to find all message listeners (methods annotated with @Handler)
-    private static final IPredicate<Method> AllMessageHandlers = new IPredicate<Method>() {
-        @Override
-        public boolean apply(Method target) {
-            return ReflectionUtils.getAnnotation(target, Handler.class) != null;
-        }
-    };
+    private static final Predicate<Method> ALL_MESSAGE_HANDLERS = target -> ReflectionUtils.getAnnotation(target, Handler.class) != null;
 
     // cache already created filter instances
-    private final Map<Class<? extends IMessageFilter<?>>, IMessageFilter<?>> filterCache = new HashMap<>();
+    private final Map<Class<? extends IMessageFilter<?>>, IMessageFilter<?>> filterCache = new ConcurrentHashMap<>();
 
     // retrieve all instances of filters associated with the given subscription
     private IMessageFilter<?>[] getFilter(Method method, Handler subscription) {
@@ -43,19 +38,18 @@ public class MetadataReader {
         IMessageFilter<?>[] filters = new IMessageFilter<?>[filterDefinitions.length];
         int i = 0;
         for (Filter filterDef : filterDefinitions) {
-            IMessageFilter<?> filter = filterCache.get(filterDef.value());
-            if (filter == null) {
-                try {
-                    filter = filterDef.value().newInstance();
-                    filterCache.put(filterDef.value(), filter);
-                } catch (Exception e) {
-                    throw new RuntimeException(e);// propagate as runtime exception
-                }
-            }
-            filters[i] = filter;
+            filters[i] = filterCache.computeIfAbsent(filterDef.value(), MetadataReader::createFilter);
             i++;
         }
         return filters;
+    }
+
+    private static IMessageFilter<?> createFilter(Class<? extends IMessageFilter<?>> filterType) {
+        try {
+            return filterType.getDeclaredConstructor().newInstance();
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException(e);// propagate as runtime exception
+        }
     }
 
     private Filter[] collectFilters(Method method, Handler subscription) {
@@ -71,7 +65,7 @@ public class MetadataReader {
                 filters.add(filter);
             }
         }
-        return filters.toArray(new Filter[filters.size()]);
+        return filters.toArray(new Filter[0]);
     }
 
     private static List<Class<? extends Annotation>> getAnnotationTypes(Method method) {
@@ -109,12 +103,9 @@ public class MetadataReader {
     public <T> MessageListener<T> getMessageListener(Class<T> target) {
         MessageListener<T> listenerMetadata = new MessageListener<>(target);
         // get all handlers (this will include all (inherited) methods directly annotated using @Handler)
-        Method[] allHandlers = ReflectionUtils.getMethods(AllMessageHandlers, target);
-        final int length = allHandlers.length;
+        Method[] allHandlers = ReflectionUtils.getMethods(ALL_MESSAGE_HANDLERS, target);
 
-        Method handler;
-        for (int i = 0; i < length; i++) {
-            handler = allHandlers[i];
+        for (Method handler : allHandlers) {
 
             // retain only those that are at the bottom of their respective class hierarchy (deepest overriding method)
             if (!ReflectionUtils.containsOverridingMethod(allHandlers, handler)) {
@@ -128,10 +119,10 @@ public class MetadataReader {
                 }
                 Method overriddenHandler = ReflectionUtils.getOverridingMethod(handler, target);
                 // if a handler is overwritten it inherits the configuration of its parent method
-                Map<String, Object> handlerProperties = MessageHandler.Properties.Create(overriddenHandler == null ? handler : overriddenHandler,
-                                                                                         handlerConfig,
-                                                                                         getFilter(handler, handlerConfig),
-                                                                                         listenerMetadata);
+                Map<String, Object> handlerProperties = MessageHandler.Properties.create(overriddenHandler == null ? handler : overriddenHandler,
+                        handlerConfig,
+                        getFilter(handler, handlerConfig),
+                        listenerMetadata);
                 MessageHandler handlerMetadata = new MessageHandler(handlerProperties);
                 listenerMetadata.addHandler(handlerMetadata);
             }

@@ -19,7 +19,7 @@ public class BusRuntime {
 
     private final PubSubSupport<?> provider;
 
-    private Map<String, Object> properties = new HashMap<String, Object>();
+    private final Map<String, Object> properties = new HashMap<>();
 
     public BusRuntime(PubSubSupport<?> provider) {
         this.provider = provider;

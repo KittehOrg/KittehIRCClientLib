@@ -9,7 +9,7 @@ package org.kitteh.irc.lib.mbassador.bus.common;
  */
 public abstract class PublicationEvent {
 
-    private Object relatedMessage;
+    private final Object relatedMessage;
 
     public PublicationEvent(Object message) {
         this.relatedMessage = message;

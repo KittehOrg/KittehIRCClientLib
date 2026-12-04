@@ -95,9 +95,9 @@ public class DefaultEventManager implements EventManager {
     @SuppressWarnings("this-escape")
     public DefaultEventManager(@NonNull Client client) {
         BusConfiguration configuration = new BusConfiguration()
-                .addFeature(Feature.SyncPubSub.Default())
-                .addFeature(Feature.AsynchronousHandlerInvocation.Default())
-                .addFeature(Feature.AsynchronousMessageDispatch.Default())
+                .addFeature(Feature.SyncPubSub.defaults())
+                .addFeature(Feature.AsynchronousHandlerInvocation.defaults())
+                .addFeature(Feature.AsynchronousMessageDispatch.defaults())
                 .addPublicationErrorHandler(new Exceptional(client));
         this.bus = new MBassador<>(configuration);
         this.client = client;

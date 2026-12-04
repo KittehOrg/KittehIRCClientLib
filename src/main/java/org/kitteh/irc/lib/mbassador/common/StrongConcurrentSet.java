@@ -1,6 +1,8 @@
 package org.kitteh.irc.lib.mbassador.common;
 
 
+import org.jspecify.annotations.NonNull;
+
 import java.util.HashMap;
 import java.util.Iterator;
 
@@ -15,11 +17,11 @@ public class StrongConcurrentSet<T> extends AbstractConcurrentSet<T>{
 
 
     public StrongConcurrentSet() {
-        super(new HashMap<T, ISetEntry<T>>());
+        super(new HashMap<>());
     }
 
-    public Iterator<T> iterator() {
-        return new Iterator<T>() {
+    public @NonNull Iterator<T> iterator() {
+        return new Iterator<>() {
 
             private ISetEntry<T> current = head;
 
@@ -51,13 +53,13 @@ public class StrongConcurrentSet<T> extends AbstractConcurrentSet<T>{
 
     @Override
     protected Entry<T> createEntry(T value, Entry<T> next) {
-        return next != null ? new StrongEntry<T>(value, next) : new StrongEntry<T>(value);
+        return next != null ? new StrongEntry<>(value, next) : new StrongEntry<>(value);
     }
 
 
     public static class StrongEntry<T> extends Entry<T> {
 
-        private T value;
+        private final T value;
 
         private StrongEntry(T value, Entry<T> next) {
             super(next);

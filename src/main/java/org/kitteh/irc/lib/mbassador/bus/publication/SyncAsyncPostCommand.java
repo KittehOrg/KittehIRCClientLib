@@ -14,8 +14,8 @@ import java.util.concurrent.TimeUnit;
  */
 public class SyncAsyncPostCommand<T> implements ISyncAsyncPublicationCommand {
 
-    private T message;
-    private MBassador<T> mBassador;
+    private final T message;
+    private final MBassador<T> mBassador;
 
     public SyncAsyncPostCommand(MBassador<T> mBassador, T message) {
         this.mBassador = mBassador;

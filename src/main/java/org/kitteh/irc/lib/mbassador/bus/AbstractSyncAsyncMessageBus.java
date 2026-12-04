@@ -25,56 +25,76 @@ public abstract class AbstractSyncAsyncMessageBus<T, P extends ISyncAsyncPublica
     // executor for asynchronous message handlers
     private final ExecutorService executor;
 
-    // all threads that are available for asynchronous message dispatching
-    private final List<Thread> dispatchers;
+    // dispatcher settings, so the dispatchers can be started on first use
+    private final Feature.AsynchronousMessageDispatch dispatchConfiguration;
+
+    // all threads that are available for asynchronous message dispatching and also the lock for starting and stopping them
+    private final List<Thread> dispatchers = new ArrayList<>();
+
+    // set once the dispatchers have been started (or the bus is shut down), so later publications skip the lock
+    private volatile boolean dispatchersSettled;
+
+    // guarded by dispatchers
+    private boolean shutdown;
 
     // all pending messages scheduled for asynchronous dispatch are queued here
     private final BlockingQueue<IMessagePublication> pendingMessages;
 
+    @SuppressWarnings("this-escape") // The runtime holds this bus, but adding a property to it doesn't call back into the bus
     protected AbstractSyncAsyncMessageBus(IBusConfiguration configuration) {
         super(configuration);
 
         // configure asynchronous message dispatch
         Feature.AsynchronousMessageDispatch asyncDispatch = configuration.getFeature(Feature.AsynchronousMessageDispatch.class);
         if(asyncDispatch == null){
-            throw ConfigurationError.MissingFeature(Feature.AsynchronousMessageDispatch.class);
+            throw ConfigurationError.missingFeature(Feature.AsynchronousMessageDispatch.class);
         }
         pendingMessages = asyncDispatch.getMessageQueue();
-        dispatchers = new ArrayList<Thread>(asyncDispatch.getNumberOfMessageDispatchers());
-        initDispatcherThreads(asyncDispatch);
+        dispatchConfiguration = asyncDispatch;
 
         // configure asynchronous handler invocation
         Feature.AsynchronousHandlerInvocation asyncInvocation = configuration.getFeature(Feature.AsynchronousHandlerInvocation.class);
         if(asyncInvocation == null){
-            throw ConfigurationError.MissingFeature(Feature.AsynchronousHandlerInvocation.class);
+            throw ConfigurationError.missingFeature(Feature.AsynchronousHandlerInvocation.class);
         }
         this.executor = asyncInvocation.getExecutor();
-        getRuntime().add(IBusConfiguration.Properties.AsynchronousHandlerExecutor, executor);
-
+        getRuntime().add(IBusConfiguration.Properties.ASYNCHRONOUS_HANDLER_EXECUTOR, executor);
     }
 
-    // initialize the dispatch workers
+    // start the dispatch workers on the first asynchronous publication, unless the bus has been shut down
+    private void startDispatchers() {
+        if (dispatchersSettled) {
+            return;
+        }
+        synchronized (dispatchers) {
+            if (dispatchersSettled) {
+                return;
+            }
+            dispatchersSettled = true;
+            if (!shutdown) {
+                initDispatcherThreads(dispatchConfiguration);
+            }
+        }
+    }
+
     private void initDispatcherThreads(Feature.AsynchronousMessageDispatch configuration) {
         for (int i = 0; i < configuration.getNumberOfMessageDispatchers(); i++) {
             // each thread will run forever and process incoming
             // message publication requests
-            Thread dispatcher = configuration.getDispatcherThreadFactory().newThread(new Runnable() {
-                public void run() {
-                    while (true) {
-                        IMessagePublication publication = null;
-                        try {
-                            publication = pendingMessages.take();
-                            publication.execute();
-                        } catch (InterruptedException e) {
-                            Thread.currentThread().interrupt();
-                            return;
-                        } catch(Throwable t){
-                            handlePublicationError(new InternalPublicationError(t, "Error in asynchronous dispatch",publication));
-                        }
+            Thread dispatcher = configuration.getDispatcherThreadFactory().newThread(() -> {
+                while (true) {
+                    IMessagePublication publication = null;
+                    try {
+                        publication = pendingMessages.take();
+                        publication.execute();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        return;
+                    } catch(Throwable t){
+                        handlePublicationError(new InternalPublicationError(t, "Error in asynchronous dispatch",publication));
                     }
                 }
             });
-            dispatcher.setName("MsgDispatcher-"+i);
             dispatchers.add(dispatcher);
             dispatcher.start();
         }
@@ -83,6 +103,7 @@ public abstract class AbstractSyncAsyncMessageBus<T, P extends ISyncAsyncPublica
 
     // this method queues a message delivery request
     protected IMessagePublication addAsynchronousPublication(MessagePublication publication) {
+        startDispatchers();
         try {
             pendingMessages.put(publication);
             return publication.markScheduled();
@@ -94,6 +115,7 @@ public abstract class AbstractSyncAsyncMessageBus<T, P extends ISyncAsyncPublica
 
     // this method queues a message delivery request
     protected IMessagePublication addAsynchronousPublication(MessagePublication publication, long timeout, TimeUnit unit) {
+        startDispatchers();
         try {
             return pendingMessages.offer(publication, timeout, unit)
                     ? publication.markScheduled()
@@ -106,15 +128,19 @@ public abstract class AbstractSyncAsyncMessageBus<T, P extends ISyncAsyncPublica
 
     @Override
     public void shutdown() {
-        for (Thread dispatcher : dispatchers) {
-            dispatcher.interrupt();
+        synchronized (dispatchers) {
+            shutdown = true;
+            dispatchersSettled = true;
+            for (Thread dispatcher : dispatchers) {
+                dispatcher.interrupt();
+            }
         }
         if(executor != null) executor.shutdown();
     }
 
     @Override
     public boolean hasPendingMessages() {
-        return pendingMessages.size() > 0;
+        return !pendingMessages.isEmpty();
     }
 
 }

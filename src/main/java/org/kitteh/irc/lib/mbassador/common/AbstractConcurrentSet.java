@@ -1,6 +1,8 @@
 package org.kitteh.irc.lib.mbassador.common;
 
 
+import org.jspecify.annotations.NonNull;
+
 import java.util.Collection;
 import java.util.Map;
 import java.util.Set;
@@ -130,28 +132,28 @@ public abstract class AbstractConcurrentSet<T> implements Set<T> {
     }
 
     @Override
-    public Object[] toArray() {
+    public Object @NonNull [] toArray() {
         return this.entries.entrySet().toArray();
     }
 
     @SuppressWarnings("hiding")
     @Override
-    public <T> T[] toArray(T[] a) {
+    public <T> T @NonNull [] toArray(T @NonNull [] a) {
         return this.entries.entrySet().toArray(a);
     }
 
     @Override
-    public boolean containsAll(Collection<?> c) {
+    public boolean containsAll(@NonNull Collection<?> c) {
         throw new UnsupportedOperationException("Not implemented");
     }
 
     @Override
-    public boolean removeAll(Collection<?> c) {
+    public boolean removeAll(@NonNull Collection<?> c) {
         throw new UnsupportedOperationException("Not implemented");
     }
 
     @Override
-    public boolean retainAll(Collection<?> c) {
+    public boolean retainAll(@NonNull Collection<?> c) {
         throw new UnsupportedOperationException("Not implemented");
     }
 
@@ -171,7 +173,7 @@ public abstract class AbstractConcurrentSet<T> implements Set<T> {
     public int hashCode() {
         final int prime = 31;
         int result = 1;
-        result = prime * result + (int) (this.ID ^ this.ID >>> 32);
+        result = prime * result + Long.hashCode(this.ID);
         return result;
     }
 

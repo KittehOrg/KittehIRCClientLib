@@ -10,7 +10,7 @@ package org.kitteh.irc.lib.mbassador.subscription;
 public class MessageEnvelope {
 
     // Internal state
-    private Object message;
+    private final Object message;
 
     public MessageEnvelope(Object message) {
         this.message = message;

@@ -8,7 +8,6 @@ import org.kitteh.irc.lib.mbassador.subscription.SubscriptionFactory;
 import org.kitteh.irc.lib.mbassador.subscription.SubscriptionManagerProvider;
 
 import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * A feature defines the configuration of a specific functionality of a message bus.
@@ -21,7 +20,7 @@ public interface Feature {
 
     class SyncPubSub implements Feature{
 
-        public static final SyncPubSub Default(){
+        public static SyncPubSub defaults(){
             return new SyncPubSub()
                     .setMetadataReader(new MetadataReader())
                     .setPublicationFactory(new MessagePublication.Factory())
@@ -78,27 +77,16 @@ public interface Feature {
 
     class AsynchronousHandlerInvocation implements Feature{
 
-        protected static final ThreadFactory MessageHandlerThreadFactory = new ThreadFactory() {
+        protected static final ThreadFactory MESSAGE_HANDLER_THREAD_FACTORY = Thread.ofPlatform().daemon().name("AsyncHandler-", 0).factory();
 
-            private final AtomicInteger threadID = new AtomicInteger(0);
-
-            @Override
-            public Thread newThread(Runnable r) {
-                Thread thread = Executors.defaultThreadFactory().newThread(r);
-                thread.setName("AsyncHandler-" + threadID.getAndIncrement());
-                thread.setDaemon(true);
-                return thread;
-            }
-        };
-
-        public static final AsynchronousHandlerInvocation Default(){
+        public static AsynchronousHandlerInvocation defaults(){
             int numberOfCores = Runtime.getRuntime().availableProcessors();
-            return Default(numberOfCores, numberOfCores * 2);
+            return defaults(numberOfCores, numberOfCores * 2);
         }
 
-        public static final AsynchronousHandlerInvocation Default(int minThreadCount, int maxThreadCount){
+        public static AsynchronousHandlerInvocation defaults(int minThreadCount, int maxThreadCount){
             return new AsynchronousHandlerInvocation().setExecutor(new ThreadPoolExecutor(minThreadCount, maxThreadCount, 1,
-                    TimeUnit.MINUTES, new LinkedBlockingQueue<Runnable>(), MessageHandlerThreadFactory));
+                    TimeUnit.MINUTES, new LinkedBlockingQueue<>(), MESSAGE_HANDLER_THREAD_FACTORY));
         }
 
         private ExecutorService executor;
@@ -115,24 +103,13 @@ public interface Feature {
 
     class AsynchronousMessageDispatch implements Feature{
 
-        protected static final ThreadFactory MessageDispatchThreadFactory = new ThreadFactory() {
+        protected static final ThreadFactory MESSAGE_DISPATCH_THREAD_FACTORY = Thread.ofPlatform().daemon().name("Dispatcher-", 0).factory(); // daemon: do not prevent the JVM from exiting
 
-            private final AtomicInteger threadID = new AtomicInteger(0);
-
-            @Override
-            public Thread newThread(Runnable r) {
-                Thread thread = Executors.defaultThreadFactory().newThread(r);
-                thread.setDaemon(true);// do not prevent the JVM from exiting
-                thread.setName("Dispatcher-" + threadID.getAndIncrement());
-                return thread;
-            }
-        };
-
-        public static final AsynchronousMessageDispatch Default(){
+        public static AsynchronousMessageDispatch defaults(){
             return new AsynchronousMessageDispatch()
                 .setNumberOfMessageDispatchers(2)
-                .setDispatcherThreadFactory(MessageDispatchThreadFactory)
-                .setMessageQueue(new LinkedBlockingQueue<IMessagePublication>(Integer.MAX_VALUE));
+                .setDispatcherThreadFactory(MESSAGE_DISPATCH_THREAD_FACTORY)
+                .setMessageQueue(new LinkedBlockingQueue<>(Integer.MAX_VALUE));
         }
 
 

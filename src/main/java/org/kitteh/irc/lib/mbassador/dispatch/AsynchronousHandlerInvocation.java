@@ -21,7 +21,7 @@ public class AsynchronousHandlerInvocation extends AbstractSubscriptionContextAw
     public AsynchronousHandlerInvocation(IHandlerInvocation<Object, Object> delegate) {
         super(delegate.getContext());
         this.delegate = delegate;
-        this.executor = delegate.getContext().getRuntime().get(IBusConfiguration.Properties.AsynchronousHandlerExecutor);
+        this.executor = delegate.getContext().getRuntime().get(IBusConfiguration.Properties.ASYNCHRONOUS_HANDLER_EXECUTOR);
     }
 
     /**
@@ -29,11 +29,6 @@ public class AsynchronousHandlerInvocation extends AbstractSubscriptionContextAw
      */
     @Override
     public void invoke(final Object listener, final Object message, final MessagePublication publication){
-        executor.execute(new Runnable() {
-            @Override
-            public void run() {
-                    delegate.invoke(listener, message, publication);
-            }
-        });
+        executor.execute(() -> delegate.invoke(listener, message, publication));
     }
 }

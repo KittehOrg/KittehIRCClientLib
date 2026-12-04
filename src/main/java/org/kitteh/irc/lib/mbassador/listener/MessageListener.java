@@ -1,11 +1,11 @@
 package org.kitteh.irc.lib.mbassador.listener;
 
-import org.kitteh.irc.lib.mbassador.common.IPredicate;
 import org.kitteh.irc.lib.mbassador.common.ReflectionUtils;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.function.Predicate;
 
 /**
  * All instances of any class defining at least one message handler ({@link MessageHandler}) are message listeners. Thus,
@@ -26,20 +26,15 @@ import java.util.List;
 public class MessageListener<T> {
 
 
-    public static IPredicate<MessageHandler> ForMessage(final Class<?> messageType) {
-        return new IPredicate<MessageHandler>() {
-            @Override
-            public boolean apply(MessageHandler target) {
-                return target.handlesMessage(messageType);
-            }
-        };
+    public static Predicate<MessageHandler> forMessage(final Class<?> messageType) {
+        return target -> target.handlesMessage(messageType);
     }
 
-    private ArrayList<MessageHandler> handlers = new ArrayList<MessageHandler>();
+    private final ArrayList<MessageHandler> handlers = new ArrayList<>();
 
-    private Class<T> listenerDefinition;
+    private final Class<T> listenerDefinition;
 
-    private Listener listenerAnnotation;
+    private final Listener listenerAnnotation;
 
     public MessageListener(Class<T> listenerDefinition) {
        this.listenerDefinition = listenerDefinition;
@@ -70,10 +65,10 @@ public class MessageListener<T> {
     }
 
     // used by unit tests
-    public List<MessageHandler> getHandlers(IPredicate<MessageHandler> filter) {
-        List<MessageHandler> matching = new ArrayList<MessageHandler>();
+    public List<MessageHandler> getHandlers(Predicate<MessageHandler> filter) {
+        List<MessageHandler> matching = new ArrayList<>();
         for (MessageHandler handler : handlers) {
-            if (filter.apply(handler)) {
+            if (filter.test(handler)) {
                 matching.add(handler);
             }
         }
@@ -82,7 +77,7 @@ public class MessageListener<T> {
 
     // used by unit tests
     public boolean handles(Class<?> messageType) {
-        return !getHandlers(ForMessage(messageType)).isEmpty();
+        return !getHandlers(forMessage(messageType)).isEmpty();
     }
 
     public Class<T> getListerDefinition() {

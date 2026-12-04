@@ -19,9 +19,9 @@ public class MBassador<T> extends AbstractSyncAsyncMessageBus<T, SyncAsyncPostCo
      */
     public MBassador(){
         this(new BusConfiguration()
-                .addFeature(Feature.SyncPubSub.Default())
-                .addFeature(Feature.AsynchronousHandlerInvocation.Default())
-                .addFeature(Feature.AsynchronousMessageDispatch.Default()));
+                .addFeature(Feature.SyncPubSub.defaults())
+                .addFeature(Feature.AsynchronousHandlerInvocation.defaults())
+                .addFeature(Feature.AsynchronousMessageDispatch.defaults()));
     }
 
     /**
@@ -30,9 +30,9 @@ public class MBassador<T> extends AbstractSyncAsyncMessageBus<T, SyncAsyncPostCo
      * @param errorHandler The handler to be notified of publication errors
      */
     public MBassador(IPublicationErrorHandler errorHandler) {
-        super(new BusConfiguration().addFeature(Feature.SyncPubSub.Default())
-                                    .addFeature(Feature.AsynchronousHandlerInvocation.Default())
-                                    .addFeature(Feature.AsynchronousMessageDispatch.Default())
+        super(new BusConfiguration().addFeature(Feature.SyncPubSub.defaults())
+                                    .addFeature(Feature.AsynchronousHandlerInvocation.defaults())
+                                    .addFeature(Feature.AsynchronousMessageDispatch.defaults())
                                     .addPublicationErrorHandler(errorHandler));
     }
 
@@ -71,15 +71,13 @@ public class MBassador<T> extends AbstractSyncAsyncMessageBus<T, SyncAsyncPostCo
                     .setCause(e)
                     .setPublication(publication));
         }
-        finally{
-            return publication;
-        }
+        return publication;
     }
 
 
     @Override
     public SyncAsyncPostCommand<T> post(T message) {
-        return new SyncAsyncPostCommand<T>(this, message);
+        return new SyncAsyncPostCommand<>(this, message);
     }
 
 }

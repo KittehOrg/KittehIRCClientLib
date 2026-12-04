@@ -10,8 +10,6 @@ import org.kitteh.irc.lib.mbassador.subscription.SubscriptionContext;
  */
 public class Filters {
 
-
-
     /**
      * This filter will only accept messages of the exact same type
      * as specified for the handler. Subclasses (this includes interface implementations)

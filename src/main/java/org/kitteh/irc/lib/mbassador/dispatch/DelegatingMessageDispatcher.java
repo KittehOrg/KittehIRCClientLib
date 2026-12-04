@@ -13,7 +13,6 @@ public abstract class DelegatingMessageDispatcher extends AbstractSubscriptionCo
 
     private final IMessageDispatcher delegate;
 
-
     public DelegatingMessageDispatcher(IMessageDispatcher delegate) {
         super(delegate.getContext());
         this.delegate = delegate;

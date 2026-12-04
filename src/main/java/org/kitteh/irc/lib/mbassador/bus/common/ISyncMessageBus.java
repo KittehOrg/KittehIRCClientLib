@@ -12,5 +12,4 @@ import org.kitteh.irc.lib.mbassador.bus.publication.IPublicationCommand;
  */
 public interface ISyncMessageBus<T, P extends IPublicationCommand> extends PubSubSupport<T>, ErrorHandlingSupport, GenericMessagePublicationSupport<T, P>{
 
-
 }

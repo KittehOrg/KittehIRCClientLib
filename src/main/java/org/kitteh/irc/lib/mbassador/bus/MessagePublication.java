@@ -24,13 +24,12 @@ public class MessagePublication implements IMessagePublication {
     private final Collection<Subscription> subscriptions;
     private final Object message;
     // message publications can be referenced by multiple threads to query publication progress
-    private volatile State state = State.Initial;
+    private volatile State state;
     private volatile boolean dispatched = false;
     private final BusRuntime runtime;
     private PublicationError error = null;
 
-
-    protected MessagePublication(BusRuntime runtime, Collection<Subscription> subscriptions, Object message, State initialState) {
+    private MessagePublication(BusRuntime runtime, Collection<Subscription> subscriptions, Object message, State initialState) {
         this.runtime = runtime;
         this.subscriptions = subscriptions;
         this.message = message;

@@ -28,13 +28,13 @@ public class SubscriptionFactory {
 
     public Subscription createSubscription(BusRuntime runtime, MessageHandler handlerMetadata) throws MessageBusException{
         try {
-            Collection<IPublicationErrorHandler> errorHandlers = runtime.get(IBusConfiguration.Properties.PublicationErrorHandlers);
+            Collection<IPublicationErrorHandler> errorHandlers = runtime.get(IBusConfiguration.Properties.PUBLICATION_ERROR_HANDLERS);
             SubscriptionContext context = new SubscriptionContext(runtime, handlerMetadata, errorHandlers);
             IHandlerInvocation<Object, Object> invocation = buildInvocationForHandler(context);
             IMessageDispatcher dispatcher = buildDispatcher(context, invocation);
             return new Subscription(context, dispatcher, handlerMetadata.useStrongReferences()
-                ? new StrongConcurrentSet<Object>()
-                : new WeakConcurrentSet<Object>());
+                ? new StrongConcurrentSet<>()
+                : new WeakConcurrentSet<>());
         } catch (MessageBusException e) {
             throw e;
         } catch (Exception e) {
@@ -53,7 +53,7 @@ public class SubscriptionFactory {
         return invocation;
     }
 
-    protected IMessageDispatcher buildDispatcher(SubscriptionContext context, IHandlerInvocation<Object, Object> invocation) throws MessageBusException {
+    protected IMessageDispatcher buildDispatcher(SubscriptionContext context, IHandlerInvocation<Object, Object> invocation) {
         IMessageDispatcher dispatcher = new MessageDispatcher(context, invocation);
         if (context.getHandler().isEnveloped()) {
             dispatcher = new EnvelopedMessageDispatcher(dispatcher);

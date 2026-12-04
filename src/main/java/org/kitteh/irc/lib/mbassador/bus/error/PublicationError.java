@@ -28,8 +28,6 @@ public class PublicationError{
     private IMessagePublication publication;
     private Object message;
 
-
-
     /**
      * Compound constructor, creating a PublicationError from the supplied objects.
      *
@@ -147,7 +145,7 @@ public class PublicationError{
      */
     @Override
     public String toString() {
-    	String newLine = System.getProperty("line.separator");
+    	String newLine = System.lineSeparator();
         return "PublicationError{" +
                 newLine +
                 "\tcause=" + cause +

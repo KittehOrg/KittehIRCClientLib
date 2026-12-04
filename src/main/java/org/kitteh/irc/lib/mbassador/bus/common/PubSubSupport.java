@@ -32,7 +32,6 @@ public interface PubSubSupport<T> extends RuntimeProvider{
      */
     boolean unsubscribe(Object listener);
 
-
     /**
      * Synchronously publish a message to all registered listeners. This includes listeners defined for super types of the
      * given message type, provided they are not configured to reject valid subtypes. The call returns when all matching handlers

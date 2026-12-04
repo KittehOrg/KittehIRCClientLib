@@ -14,7 +14,6 @@ import org.kitteh.irc.lib.mbassador.subscription.MessageEnvelope;
  */
 public class EnvelopedMessageDispatcher extends DelegatingMessageDispatcher {
 
-
     public EnvelopedMessageDispatcher(IMessageDispatcher dispatcher) {
         super(dispatcher);
     }

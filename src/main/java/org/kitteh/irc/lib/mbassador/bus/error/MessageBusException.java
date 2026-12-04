@@ -1,5 +1,7 @@
 package org.kitteh.irc.lib.mbassador.bus.error;
 
+import java.io.Serial;
+
 /**
  * The universal exception type for message bus implementations.
  *
@@ -7,6 +9,9 @@ package org.kitteh.irc.lib.mbassador.bus.error;
  *         Date: 3/29/13
  */
 public class MessageBusException extends Exception{
+
+    @Serial
+    private static final long serialVersionUID = 1L;
 
     public MessageBusException(String message) {
         super(message);
@@ -19,6 +24,5 @@ public class MessageBusException extends Exception{
     public MessageBusException(Throwable cause) {
         super(cause);
     }
-
 
 }
