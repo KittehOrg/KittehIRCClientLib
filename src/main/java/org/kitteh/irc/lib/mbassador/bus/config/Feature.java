@@ -20,6 +20,12 @@ public interface Feature {
 
     class SyncPubSub implements Feature{
 
+        /**
+         * Constructs an unconfigured feature; see {@link #defaults()}.
+         */
+        public SyncPubSub() {
+        }
+
         public static SyncPubSub defaults(){
             return new SyncPubSub()
                     .setMetadataReader(new MetadataReader())
@@ -79,6 +85,12 @@ public interface Feature {
 
         protected static final ThreadFactory MESSAGE_HANDLER_THREAD_FACTORY = Thread.ofPlatform().daemon().name("AsyncHandler-", 0).factory();
 
+        /**
+         * Constructs an unconfigured feature; see {@link #defaults()}.
+         */
+        public AsynchronousHandlerInvocation() {
+        }
+
         public static AsynchronousHandlerInvocation defaults(){
             int numberOfCores = Runtime.getRuntime().availableProcessors();
             return defaults(numberOfCores, numberOfCores * 2);
@@ -104,6 +116,12 @@ public interface Feature {
     class AsynchronousMessageDispatch implements Feature{
 
         protected static final ThreadFactory MESSAGE_DISPATCH_THREAD_FACTORY = Thread.ofPlatform().daemon().name("Dispatcher-", 0).factory(); // daemon: do not prevent the JVM from exiting
+
+        /**
+         * Constructs an unconfigured feature; see {@link #defaults()}.
+         */
+        public AsynchronousMessageDispatch() {
+        }
 
         public static AsynchronousMessageDispatch defaults(){
             return new AsynchronousMessageDispatch()

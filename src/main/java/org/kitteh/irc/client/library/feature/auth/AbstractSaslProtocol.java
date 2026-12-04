@@ -55,6 +55,12 @@ import java.util.List;
  */
 public abstract class AbstractSaslProtocol extends AbstractAuthProtocol implements EventListening {
     protected class Listener {
+        /**
+         * Constructs the listener.
+         */
+        protected Listener() {
+        }
+
         @Handler(priority = 1)
         public void capList(CapabilitiesSupportedListEvent event) {
             if (event.isNegotiating() && !AbstractSaslProtocol.this.authenticating) {

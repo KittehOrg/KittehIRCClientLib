@@ -20,6 +20,9 @@ public class MessageHandler {
 
     public static final class Properties{
 
+        private Properties() {
+        }
+
         public static final String HANDLER_METHOD = "handler";
         public static final String INVOCATION_MODE = "invocationMode";
         public static final String FILTER = "filter";

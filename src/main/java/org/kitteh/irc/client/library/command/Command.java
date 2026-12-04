@@ -39,6 +39,9 @@ import java.util.List;
  */
 public abstract class Command<C extends Command<C>> implements ClientLinked {
     public class Tags {
+        private Tags() {
+        }
+
         private static void validateTagName(@NonNull String name) {
             Sanity.nullCheck(name, "Name");
             Sanity.truthiness(MessageTag.isValidName(name), "Invalid tag name: " + name);

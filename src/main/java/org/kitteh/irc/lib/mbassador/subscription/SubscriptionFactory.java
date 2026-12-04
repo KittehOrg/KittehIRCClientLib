@@ -26,6 +26,12 @@ import java.util.Collection;
  */
 public class SubscriptionFactory {
 
+    /**
+     * Constructs a subscription factory.
+     */
+    public SubscriptionFactory() {
+    }
+
     public Subscription createSubscription(BusRuntime runtime, MessageHandler handlerMetadata) throws MessageBusException{
         try {
             Collection<IPublicationErrorHandler> errorHandlers = runtime.get(IBusConfiguration.Properties.PUBLICATION_ERROR_HANDLERS);

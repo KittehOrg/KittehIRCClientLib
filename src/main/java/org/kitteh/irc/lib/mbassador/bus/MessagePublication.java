@@ -123,6 +123,12 @@ public class MessagePublication implements IMessagePublication {
 
     public static class Factory {
 
+        /**
+         * Constructs a publication factory.
+         */
+        public Factory() {
+        }
+
         public MessagePublication createPublication(BusRuntime runtime, Collection<Subscription> subscriptions, Object message) {
             return new MessagePublication(runtime, subscriptions, message, State.Initial);
         }

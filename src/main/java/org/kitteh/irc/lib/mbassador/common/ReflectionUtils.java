@@ -18,6 +18,9 @@ import java.util.function.Predicate;
  */
 public class ReflectionUtils
 {
+    private ReflectionUtils() {
+    }
+
     public static Method[] getMethods(Predicate<Method> condition, Class<?> target) {
         ArrayList<Method> methods = new ArrayList<>();
 

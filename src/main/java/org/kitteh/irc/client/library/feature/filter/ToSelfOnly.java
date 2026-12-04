@@ -44,6 +44,12 @@ public @interface ToSelfOnly {
      * Processes this annotation-based filter.
      */
     class Processor implements IMessageFilter<PrivateEvent> {
+        /**
+         * Constructs the filter processor.
+         */
+        public Processor() {
+        }
+
         @Override
         public boolean accepts(PrivateEvent event, SubscriptionContext context) {
             return event.isToClient();

@@ -47,6 +47,12 @@ public @interface EchoMessage {
      * Processes this annotation-based filter.
      */
     class Processor implements IMessageFilter<ActorEvent<? extends Actor>> {
+        /**
+         * Constructs the filter processor.
+         */
+        public Processor() {
+        }
+
         @Override
         public boolean accepts(ActorEvent<? extends Actor> event, SubscriptionContext context) {
             Optional<User> client = event.getClient().getUser();

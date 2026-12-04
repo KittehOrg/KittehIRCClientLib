@@ -44,6 +44,12 @@ public @interface MeCommandOnly {
      * Processes this annotation-based filter.
      */
     class Processor implements IMessageFilter<CtcpEvent> {
+        /**
+         * Constructs the filter processor.
+         */
+        public Processor() {
+        }
+
         @Override
         public boolean accepts(CtcpEvent event, SubscriptionContext context) {
             return event.getCommand().equalsIgnoreCase("ACTION");

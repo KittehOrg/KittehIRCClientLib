@@ -87,6 +87,9 @@ public interface IBusConfiguration{
      */
     final class Properties {
 
+        private Properties() {
+        }
+
         public static final String BUS_ID = "bus.id";
         public static final String PUBLICATION_ERROR_HANDLERS = "bus.handlers.error";
         public static final String ASYNCHRONOUS_HANDLER_EXECUTOR = "bus.handlers.async-executor";

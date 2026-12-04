@@ -55,6 +55,12 @@ public @interface TagFilter {
      * Processes this annotation-based filter.
      */
     class Processor implements MultiFilter<ServerMessageEvent, TagFilter> {
+        /**
+         * Constructs the filter processor.
+         */
+        public Processor() {
+        }
+
         @Override
         public boolean accepts(@NonNull ServerMessageEvent event, @NonNull TagFilter tagFilter) {
             return event.getTag(tagFilter.value()).isPresent();

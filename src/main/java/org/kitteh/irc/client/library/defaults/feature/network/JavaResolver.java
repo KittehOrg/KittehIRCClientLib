@@ -34,6 +34,12 @@ import java.net.UnknownHostException;
  * returns the first acquired, which is often the same).
  */
 public class JavaResolver implements Resolver {
+    /**
+     * Constructs a resolver.
+     */
+    public JavaResolver() {
+    }
+
     private int resolutionCount = 0;
 
     @Override

@@ -55,6 +55,12 @@ public @interface CommandFilter {
      * Processes this annotation-based filter.
      */
     class Processor implements MultiFilter<ClientReceiveCommandEvent, CommandFilter> {
+        /**
+         * Constructs the filter processor.
+         */
+        public Processor() {
+        }
+
         @Override
         public boolean accepts(@NonNull ClientReceiveCommandEvent event, @NonNull CommandFilter commandFilter) {
             return commandFilter.value().equalsIgnoreCase(event.getCommand());

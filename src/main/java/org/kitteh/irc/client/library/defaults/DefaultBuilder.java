@@ -68,6 +68,12 @@ import java.util.function.Function;
  * Default {@link Client.Builder}.
  */
 public class DefaultBuilder implements Client.Builder {
+    /**
+     * Constructs a builder with default settings.
+     */
+    public DefaultBuilder() {
+    }
+
     private class BindImpl implements Bind {
         @Override
         public @NonNull Bind host(@Nullable String host) {

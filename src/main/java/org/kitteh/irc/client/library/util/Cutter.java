@@ -38,6 +38,12 @@ public interface Cutter {
      * Cuts by words, unless word is too long.
      */
     class DefaultWordCutter implements Cutter {
+        /**
+         * Constructs a word cutter.
+         */
+        public DefaultWordCutter() {
+        }
+
         @Override
         public @NonNull List<String> split(@NonNull String message, int size) {
             Sanity.nullCheck(message, "Message");

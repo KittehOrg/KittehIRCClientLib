@@ -5,6 +5,7 @@ import org.kitteh.irc.lib.mbassador.subscription.MessageEnvelope;
 
 import java.lang.annotation.Annotation;
 import java.lang.annotation.Repeatable;
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -22,6 +23,12 @@ import java.util.function.Predicate;
  *         Date: 11/16/12
  */
 public class MetadataReader {
+
+    /**
+     * Constructs a metadata reader.
+     */
+    public MetadataReader() {
+    }
 
     //  This predicate is used to find all message listeners (methods annotated with @Handler)
     private static final Predicate<Method> ALL_MESSAGE_HANDLERS = target -> ReflectionUtils.getAnnotation(target, Handler.class) != null;
@@ -46,7 +53,13 @@ public class MetadataReader {
 
     private static IMessageFilter<?> createFilter(Class<? extends IMessageFilter<?>> filterType) {
         try {
-            return filterType.getDeclaredConstructor().newInstance();
+            Constructor<? extends IMessageFilter<?>> constructor = filterType.getDeclaredConstructor();
+            constructor.trySetAccessible();
+            return constructor.newInstance();
+        } catch (IllegalAccessException e) {
+            throw new IllegalArgumentException("Filter " + filterType.getName() + " is not accessible to "
+                    + MetadataReader.class.getModule() + ": give it a public no-arg constructor in a public class"
+                    + " in an exported package, or open package " + filterType.getPackageName() + " to it", e);
         } catch (ReflectiveOperationException e) {
             throw new RuntimeException(e);// propagate as runtime exception
         }

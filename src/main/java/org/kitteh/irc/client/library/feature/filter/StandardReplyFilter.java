@@ -45,6 +45,12 @@ public @interface StandardReplyFilter {
      * Processes this annotation-based filter.
      */
     class Processor implements MultiFilter<StandardReplyEvent, StandardReplyFilter> {
+        /**
+         * Constructs the filter processor.
+         */
+        public Processor() {
+        }
+
         @Override
         public boolean accepts(@NonNull StandardReplyEvent event, @NonNull StandardReplyFilter filter) {
             return ((filter.type().isBlank() || filter.type().equalsIgnoreCase(event.getType().name())) &&

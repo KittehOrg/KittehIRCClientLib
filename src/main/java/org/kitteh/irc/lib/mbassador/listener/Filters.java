@@ -10,6 +10,9 @@ import org.kitteh.irc.lib.mbassador.subscription.SubscriptionContext;
  */
 public class Filters {
 
+    private Filters() {
+    }
+
     /**
      * This filter will only accept messages of the exact same type
      * as specified for the handler. Subclasses (this includes interface implementations)
@@ -19,6 +22,12 @@ public class Filters {
      * in the {@link Handler} annotation
      */
     public static final class RejectSubtypes implements IMessageFilter<Object> {
+
+        /**
+         * Constructs the filter.
+         */
+        public RejectSubtypes() {
+        }
 
         @Override
         public boolean accepts(final Object event, final SubscriptionContext context) {
@@ -39,6 +48,12 @@ public class Filters {
      * all objects except any direct instance of Object.class {@code new Object()}
      */
     public static final class SubtypesOnly implements IMessageFilter<Object> {
+
+        /**
+         * Constructs the filter.
+         */
+        public SubtypesOnly() {
+        }
 
         @Override
         public boolean accepts(final Object message, final SubscriptionContext context) {

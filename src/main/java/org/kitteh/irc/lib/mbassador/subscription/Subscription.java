@@ -110,6 +110,9 @@ public class Subscription {
      */
     public class Handle {
 
+        private Handle() {
+        }
+
         /**
          * Add a runnable that is invoked after a new listener is subscribed to the corresponding subscription.
          * The runnable does not receive any information on the event to prevent clients from introducing coupling

@@ -129,6 +129,9 @@ public class AbstractDefaultListenerBase {
      * Information about the target of a message.
      */
     protected static class MessageTargetInfo {
+        private MessageTargetInfo() {
+        }
+
         /**
          * A targeted channel.
          */

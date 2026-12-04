@@ -55,6 +55,12 @@ public @interface NumericFilter {
      * Processes this annotation-based filter.
      */
     class Processor implements MultiFilter<ClientReceiveNumericEvent, NumericFilter> {
+        /**
+         * Constructs the filter processor.
+         */
+        public Processor() {
+        }
+
         @Override
         public boolean accepts(@NonNull ClientReceiveNumericEvent event, @NonNull NumericFilter numericFilter) {
             return numericFilter.value() == event.getNumeric();
