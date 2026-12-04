@@ -18,6 +18,11 @@ The requirements:
 
 Methods can be named however you like, and can be inside classes of any scope.
 
+KICL is a Java module: `org.kitteh.irc.client.library`. If your code is in a named module, too,
+KICL needs access to your listeners. Either keep listener classes public in a package you export, or open the package to KICL
+(`opens com.example.bot to org.kitteh.irc.client.library;`). The same applies to custom filter classes. Otherwise,
+registering the listener throws an `IllegalArgumentException`, saying what to open.
+
 ## Event Firing
 
 By default, events fired for a single Client block further processing of incoming lines.

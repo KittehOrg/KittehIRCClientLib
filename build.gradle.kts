@@ -1,4 +1,5 @@
 import org.apache.tools.ant.filters.ReplaceTokens
+import java.lang.module.ModuleDescriptor
 import java.time.Year
 
 plugins {
@@ -115,12 +116,6 @@ listOf(tasks.jar, tasks.named<Jar>("sourcesJar")).forEach { jarTask ->
     }
 }
 
-tasks.jar {
-    manifest {
-        attributes("Automatic-Module-Name" to "org.kitteh.irc.client.library")
-    }
-}
-
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
 }
@@ -136,6 +131,29 @@ tasks.javadoc {
         use(true)
         bottom("Copyright &#169; 2013&#x2013;${Year.now()} <a href=\"https://kitteh.dev\">Kitteh</a>. All rights reserved.")
     }
+}
+
+// Every package with classes must be exported by module-info, so a new package can't silently become invisible to modular users.
+val verifyModuleExports = tasks.register("verifyModuleExports") {
+    val classesDir = sourceSets.main.get().java.classesDirectory
+    inputs.dir(classesDir)
+    doLast {
+        val root = classesDir.get().asFile
+        val descriptor = root.resolve("module-info.class").inputStream().use { ModuleDescriptor.read(it) }
+        val exported = descriptor.exports().filterNot { it.isQualified }.map { it.source() }.toSet()
+        val packages = root.walk()
+            .filter { it.isFile && it.extension == "class" && it.name != "module-info.class" && it.name != "package-info.class" }
+            .map { it.parentFile.relativeTo(root).invariantSeparatorsPath.replace('/', '.') }
+            .toSortedSet()
+        val missing = packages - exported
+        if (missing.isNotEmpty()) {
+            throw GradleException("Packages not exported by module ${descriptor.name()} (add them to src/main/java/module-info.java):\n  " + missing.joinToString("\n  "))
+        }
+    }
+}
+
+tasks.check {
+    dependsOn(verifyModuleExports)
 }
 
 // Releases must document the version in the README and docs dependency snippets.

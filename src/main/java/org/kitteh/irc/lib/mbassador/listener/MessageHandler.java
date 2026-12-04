@@ -58,7 +58,13 @@ public class MessageHandler {
             Class<?>[] handledMessages = enveloped != null
                     ? enveloped.messages()
                     : handler.getParameterTypes();
-            handler.setAccessible(true);
+            if (!handler.trySetAccessible()) {
+                Class<?> declaring = handler.getDeclaringClass();
+                throw new IllegalArgumentException("Handler " + declaring.getName() + "#" + handler.getName()
+                        + " is not accessible to " + MessageHandler.class.getModule()
+                        + ": make the method and its class public in an exported package, or open package "
+                        + declaring.getPackageName() + " to it");
+            }
             Map<String, Object> properties = new HashMap<>();
             properties.put(HANDLER_METHOD, handler);
             properties.put(FILTER, filter);
