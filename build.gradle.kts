@@ -10,6 +10,8 @@ plugins {
     alias(libs.plugins.indra.licenser)
 }
 
+val mockitoAgent = configurations.create("mockitoAgent")
+
 dependencies {
     api(libs.netty.codec.base)
     api(libs.netty.handler)
@@ -21,6 +23,7 @@ dependencies {
     testRuntimeOnly(libs.junit.launcher)
     testImplementation(libs.hamcrest)
     testImplementation(libs.mockito)
+    mockitoAgent(libs.mockito) { isTransitive = false }
 }
 
 indra {
@@ -85,6 +88,10 @@ sourceSets.main {
 }
 
 tasks.test {
+    val agent: FileCollection = mockitoAgent
+    jvmArgumentProviders.add(CommandLineArgumentProvider {
+        listOf("-javaagent:${agent.singleFile.absolutePath}")
+    })
     testLogging {
         quiet {
             events("failed")
