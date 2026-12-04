@@ -26,8 +26,6 @@ package org.kitteh.irc.client.library.feature.filter;
 import org.jspecify.annotations.NonNull;
 import org.kitteh.irc.client.library.event.client.ClientReceiveNumericEvent;
 import org.kitteh.irc.lib.mbassador.listener.Filter;
-import org.kitteh.irc.lib.mbassador.listener.IMessageFilter;
-import org.kitteh.irc.lib.mbassador.subscription.SubscriptionContext;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Repeatable;
@@ -56,26 +54,15 @@ public @interface NumericFilter {
     /**
      * Processes this annotation-based filter.
      */
-    class Processor implements FilterProcessor<ClientReceiveNumericEvent, NumericFilter>, IMessageFilter<ClientReceiveNumericEvent> {
-        /**
-         * Constructs the processor.
-         */
-        public Processor() {
+    class Processor implements MultiFilter<ClientReceiveNumericEvent, NumericFilter> {
+        @Override
+        public boolean accepts(@NonNull ClientReceiveNumericEvent event, @NonNull NumericFilter numericFilter) {
+            return numericFilter.value() == event.getNumeric();
         }
 
         @Override
-        public boolean accepts(@NonNull ClientReceiveNumericEvent event, @NonNull NumericFilter[] numericFilters) {
-            for (NumericFilter numericFilter : numericFilters) {
-                if (numericFilter.value() == event.getNumeric()) {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        @Override
-        public boolean accepts(ClientReceiveNumericEvent event, SubscriptionContext context) {
-            return this.accepts(event, context.getHandler().getMethod().getAnnotationsByType(NumericFilter.class));
+        public @NonNull Class<NumericFilter> getAnnotationType() {
+            return NumericFilter.class;
         }
     }
 

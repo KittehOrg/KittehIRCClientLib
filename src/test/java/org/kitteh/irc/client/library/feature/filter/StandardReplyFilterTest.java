@@ -69,7 +69,12 @@ public class StandardReplyFilterTest {
     private boolean accepts(String method, StandardReplyEvent event) {
         StandardReplyFilter[] filters = this.filters(method);
         Assertions.assertTrue(filters.length > 0, "No annotations on " + method);
-        return this.processor.accepts(event, filters);
+        for (StandardReplyFilter filter : filters) {
+            if (this.processor.accepts(event, filter)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private StandardReplyEvent event(StandardReplyEvent.Type type, String command, String code) {
@@ -140,12 +145,30 @@ public class StandardReplyFilterTest {
         Assertions.assertFalse(this.accepts("repeated", this.event(StandardReplyEvent.Type.FAIL, "PRIVMSG", "OTHER")));
     }
 
+    public static class RepeatedListener {
+        final List<String> hits = new CopyOnWriteArrayList<>();
+
+        @Handler
+        @StandardReplyFilter(code = "ACCOUNT_REQUIRED")
+        @StandardReplyFilter(code = StandardReplyEvent.Fails._INVALID_UTF8)
+        public void repeated(FailEvent event) {
+            this.hits.add(event.getCode());
+        }
+    }
+
     /**
-     * The filter is registered by default.
+     * Repeated annotations filter through the event manager without any registration.
      */
     @Test
-    public void registeredByDefault() {
-        Assertions.assertInstanceOf(StandardReplyFilter.Processor.class, this.client.getEventManager().getAnnotationFilters().get(StandardReplyFilter.class));
+    public void repeatedThroughEventManager() {
+        RepeatedListener listener = new RepeatedListener();
+        this.client.getEventManager().registerEventListener(new DefaultStandardReplyListener(this.client));
+        this.client.getEventManager().registerEventListener(listener);
+
+        this.client.getEventManager().callEvent(this.receive(LINE));
+        this.client.getEventManager().callEvent(this.receive("FAIL JOIN ACCOUNT_REQUIRED :Log in first"));
+        this.client.getEventManager().callEvent(this.receive("FAIL JOIN CHANNEL_FULL :Full"));
+        Assertions.assertEquals(List.of("ACCOUNT_REQUIRED", "INVALID_UTF8"), listener.hits.stream().sorted().toList());
     }
 
     public static class Listener {

@@ -5,15 +5,18 @@ import org.kitteh.irc.lib.mbassador.common.ReflectionUtils;
 import org.kitteh.irc.lib.mbassador.subscription.MessageEnvelope;
 
 import java.lang.annotation.Annotation;
+import java.lang.annotation.Repeatable;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
- * The meta data reader is responsible for parsing and validating message handler configurations.
+ * The metadata reader is responsible for parsing and validating message handler configurations.
  *
  * @author bennidi
  *         Date: 11/16/12
@@ -56,14 +59,12 @@ public class MetadataReader {
     }
 
     private Filter[] collectFilters(Method method, Handler subscription) {
-        List<Filter> filters = new ArrayList<Filter>(subscription.filters().length);
+        Set<Filter> filters = new LinkedHashSet<>(); // Equal filter annotations name the same filter, keep one of each
         Collections.addAll(filters, subscription.filters());
-        Annotation[] annotations = method.getAnnotations();
-        for (int i = 0; i < method.getAnnotations().length; i++) {
-            Class<? extends Annotation> annotationType = annotations[i].annotationType();
-            IncludeFilters repeated = annotationType.getAnnotation(IncludeFilters.class);
-            if (repeated != null) {
-                Collections.addAll(filters, repeated.value());
+        for (Class<? extends Annotation> annotationType : getAnnotationTypes(method)) {
+            IncludeFilters included = annotationType.getAnnotation(IncludeFilters.class);
+            if (included != null) {
+                Collections.addAll(filters, included.value());
             }
             Filter filter = annotationType.getAnnotation(Filter.class);
             if (filter != null) {
@@ -71,6 +72,36 @@ public class MetadataReader {
             }
         }
         return filters.toArray(new Filter[filters.size()]);
+    }
+
+    private static List<Class<? extends Annotation>> getAnnotationTypes(Method method) {
+        List<Class<? extends Annotation>> types = new ArrayList<>();
+        for (Annotation annotation : method.getAnnotations()) {
+            types.add(annotation.annotationType());
+            Class<? extends Annotation> repeatedType = getRepeatedType(annotation.annotationType());
+            if (repeatedType != null) {
+                types.add(repeatedType);
+            }
+        }
+        return types;
+    }
+
+    private static Class<? extends Annotation> getRepeatedType(Class<? extends Annotation> containerType) {
+        Method value;
+        try {
+            value = containerType.getDeclaredMethod("value");
+        } catch (NoSuchMethodException e) {
+            return null;
+        }
+        Class<?> componentType = value.getReturnType().getComponentType();
+        if (componentType == null) {
+            return null;
+        }
+        Repeatable repeatable = componentType.getAnnotation(Repeatable.class);
+        if ((repeatable == null) || (repeatable.value() != containerType)) {
+            return null;
+        }
+        return componentType.asSubclass(Annotation.class);
     }
 
     // get all listeners defined by the given class (includes

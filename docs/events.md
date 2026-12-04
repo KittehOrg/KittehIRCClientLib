@@ -52,6 +52,27 @@ public void privmsg(ClientReceiveCommandEvent event) {
 }
 ```
 
+A handler can carry multiple filters. Repeating the same filter accepts a message that
+matches any of them, while different filters must all accept it:
+
+```java
+// PRIVMSG or NOTICE
+@CommandFilter("PRIVMSG")
+@CommandFilter("NOTICE")
+@Handler
+public void messageOrNotice(ClientReceiveCommandEvent event) {
+    System.out.println("Message or notice: " + event.getCommand());
+}
+
+// PRIVMSG carrying a label tag
+@CommandFilter("PRIVMSG")
+@TagFilter("label")
+@Handler
+public void labeledMessage(ClientReceiveCommandEvent event) {
+    System.out.println("Labeled message: " + event.getParameters());
+}
+```
+
 IRCv3 standard replies (`FAIL`, `WARN`, `NOTE`) fire `FailEvent`, `WarnEvent` and `NoteEvent`.
 `@StandardReplyFilter` narrows them by `type`, `command` and/or `code`; a blank value matches anything.
 

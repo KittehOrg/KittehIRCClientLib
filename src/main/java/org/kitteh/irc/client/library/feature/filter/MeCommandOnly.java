@@ -23,7 +23,6 @@
  */
 package org.kitteh.irc.client.library.feature.filter;
 
-import org.jspecify.annotations.NonNull;
 import org.kitteh.irc.client.library.event.helper.CtcpEvent;
 import org.kitteh.irc.lib.mbassador.listener.Filter;
 import org.kitteh.irc.lib.mbassador.listener.IMessageFilter;
@@ -44,21 +43,10 @@ public @interface MeCommandOnly {
     /**
      * Processes this annotation-based filter.
      */
-    class Processor implements FilterProcessor<CtcpEvent, MeCommandOnly>, IMessageFilter<CtcpEvent> {
-        /**
-         * Constructs the processor.
-         */
-        public Processor() {
-        }
-
-        @Override
-        public boolean accepts(@NonNull CtcpEvent event, @NonNull MeCommandOnly[] annotations) {
-            return event.getCommand().equalsIgnoreCase("ACTION");
-        }
-
+    class Processor implements IMessageFilter<CtcpEvent> {
         @Override
         public boolean accepts(CtcpEvent event, SubscriptionContext context) {
-            return this.accepts(event, context.getHandler().getMethod().getAnnotationsByType(MeCommandOnly.class));
+            return event.getCommand().equalsIgnoreCase("ACTION");
         }
     }
 }

@@ -26,8 +26,6 @@ package org.kitteh.irc.client.library.feature.filter;
 import org.jspecify.annotations.NonNull;
 import org.kitteh.irc.client.library.event.client.StandardReplyEvent;
 import org.kitteh.irc.lib.mbassador.listener.Filter;
-import org.kitteh.irc.lib.mbassador.listener.IMessageFilter;
-import org.kitteh.irc.lib.mbassador.subscription.SubscriptionContext;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Repeatable;
@@ -46,28 +44,17 @@ public @interface StandardReplyFilter {
     /**
      * Processes this annotation-based filter.
      */
-    class Processor implements FilterProcessor<StandardReplyEvent, StandardReplyFilter>, IMessageFilter<StandardReplyEvent> {
-        /**
-         * Constructs the processor.
-         */
-        public Processor() {
+    class Processor implements MultiFilter<StandardReplyEvent, StandardReplyFilter> {
+        @Override
+        public boolean accepts(@NonNull StandardReplyEvent event, @NonNull StandardReplyFilter filter) {
+            return ((filter.type().isBlank() || filter.type().equalsIgnoreCase(event.getType().name())) &&
+                    (filter.command().isBlank() || filter.command().equalsIgnoreCase(event.getCommand())) &&
+                    (filter.code().isBlank() || filter.code().equalsIgnoreCase(event.getCode())));
         }
 
         @Override
-        public boolean accepts(@NonNull StandardReplyEvent event, @NonNull StandardReplyFilter[] replyFilters) {
-            for (StandardReplyFilter filter : replyFilters) {
-                if ((filter.type().isBlank() || filter.type().equalsIgnoreCase(event.getType().name())) &&
-                        (filter.command().isBlank() || filter.command().equalsIgnoreCase(event.getCommand())) &&
-                        (filter.code().isBlank() || filter.code().equalsIgnoreCase(event.getCode()))) {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        @Override
-        public boolean accepts(StandardReplyEvent event, SubscriptionContext context) {
-            return this.accepts(event, context.getHandler().getMethod().getAnnotationsByType(StandardReplyFilter.class));
+        public @NonNull Class<StandardReplyFilter> getAnnotationType() {
+            return StandardReplyFilter.class;
         }
     }
 

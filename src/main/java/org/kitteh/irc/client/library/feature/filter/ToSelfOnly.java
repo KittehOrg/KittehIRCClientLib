@@ -23,7 +23,6 @@
  */
 package org.kitteh.irc.client.library.feature.filter;
 
-import org.jspecify.annotations.NonNull;
 import org.kitteh.irc.client.library.event.helper.PrivateEvent;
 import org.kitteh.irc.lib.mbassador.listener.Filter;
 import org.kitteh.irc.lib.mbassador.listener.IMessageFilter;
@@ -44,21 +43,10 @@ public @interface ToSelfOnly {
     /**
      * Processes this annotation-based filter.
      */
-    class Processor implements FilterProcessor<PrivateEvent, ToSelfOnly>, IMessageFilter<PrivateEvent> {
-        /**
-         * Constructs the processor.
-         */
-        public Processor() {
-        }
-
-        @Override
-        public boolean accepts(@NonNull PrivateEvent privateEvent, @NonNull ToSelfOnly[] annotations) {
-            return privateEvent.isToClient();
-        }
-
+    class Processor implements IMessageFilter<PrivateEvent> {
         @Override
         public boolean accepts(PrivateEvent event, SubscriptionContext context) {
-            return this.accepts(event, context.getHandler().getMethod().getAnnotationsByType(ToSelfOnly.class));
+            return event.isToClient();
         }
     }
 }

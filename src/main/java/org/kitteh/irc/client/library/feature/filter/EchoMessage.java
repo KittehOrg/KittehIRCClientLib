@@ -23,7 +23,6 @@
  */
 package org.kitteh.irc.client.library.feature.filter;
 
-import org.jspecify.annotations.NonNull;
 import org.kitteh.irc.client.library.element.Actor;
 import org.kitteh.irc.client.library.element.User;
 import org.kitteh.irc.client.library.event.helper.ActorEvent;
@@ -47,22 +46,11 @@ public @interface EchoMessage {
     /**
      * Processes this annotation-based filter.
      */
-    class Processor implements FilterProcessor<ActorEvent<? extends Actor>, EchoMessage>, IMessageFilter<ActorEvent<? extends Actor>> {
-        /**
-         * Constructs the processor.
-         */
-        public Processor() {
-        }
-
-        @Override
-        public boolean accepts(@NonNull ActorEvent<? extends Actor> event, @NonNull EchoMessage[] annotations) {
-            Optional<User> client = event.getClient().getUser();
-            return client.isPresent() && client.get().equals(event.getActor());
-        }
-
+    class Processor implements IMessageFilter<ActorEvent<? extends Actor>> {
         @Override
         public boolean accepts(ActorEvent<? extends Actor> event, SubscriptionContext context) {
-            return this.accepts(event, context.getHandler().getMethod().getAnnotationsByType(EchoMessage.class));
+            Optional<User> client = event.getClient().getUser();
+            return client.isPresent() && client.get().equals(event.getActor());
         }
     }
 }

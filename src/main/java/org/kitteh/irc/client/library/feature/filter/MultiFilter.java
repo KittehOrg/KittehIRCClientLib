@@ -24,20 +24,41 @@
 package org.kitteh.irc.client.library.feature.filter;
 
 import org.jspecify.annotations.NonNull;
+import org.kitteh.irc.lib.mbassador.listener.IMessageFilter;
+import org.kitteh.irc.lib.mbassador.subscription.SubscriptionContext;
 
 import java.lang.annotation.Annotation;
 
 /**
- * Processes event filtering for custom-registered filter annotations.
+ * Helper for processing stackable filter annotations, accepting if any annotation accepts.
+ *
+ * @param <Event> event type
+ * @param <A>     annotation type
  */
-@FunctionalInterface
-public interface FilterProcessor<Event, A extends Annotation> {
+public interface MultiFilter<Event, A extends Annotation> extends IMessageFilter<Event> {
     /**
      * Gets if this event should be accepted based on annotations.
      *
-     * @param event the event
-     * @param annotations the annotations
+     * @param event       the event
+     * @param annotation the annotation
      * @return true if the event continues
      */
-    boolean accepts(@NonNull Event event, @NonNull A[] annotations);
+    boolean accepts(@NonNull Event event, @NonNull A annotation);
+
+    /**
+     * Gets the annotation type.
+     *
+     * @return the annotation type
+     */
+    @NonNull Class<A> getAnnotationType();
+
+    @Override
+    default boolean accepts(Event event, SubscriptionContext context) {
+        for (A annotation : context.getHandler().getMethod().getAnnotationsByType(this.getAnnotationType())) {
+            if (this.accepts(event, annotation)) {
+                return true;
+            }
+        }
+        return false;
+    }
 }

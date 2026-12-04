@@ -11,12 +11,9 @@ import org.kitteh.irc.client.library.event.client.ClientReceiveNumericEvent;
 import org.kitteh.irc.lib.mbassador.bus.MBassador;
 import org.kitteh.irc.lib.mbassador.listener.Handler;
 import org.kitteh.irc.client.library.feature.EventManager;
-import org.kitteh.irc.client.library.feature.filter.FilterProcessor;
 import org.kitteh.irc.client.library.feature.filter.NumericFilter;
 
-import java.lang.annotation.Annotation;
 import java.util.Collections;
-import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -38,16 +35,6 @@ public class CustomEventManagerTest {
         }
 
         @Override
-        public @NonNull Map<Class<? extends Annotation>, FilterProcessor<?, ? extends Annotation>> getAnnotationFilters() {
-            return Collections.emptyMap();
-        }
-
-        @Override
-        public <A extends Annotation> void registerAnnotationFilter(Class<A> annotationClass, FilterProcessor<?, A> filterProcessor) {
-            // NOOP
-        }
-
-        @Override
         public void registerEventListener(@NonNull Object listener) {
             this.bus.subscribe(listener);
         }
@@ -60,6 +47,7 @@ public class CustomEventManagerTest {
 
     private static final AtomicInteger unfilteredNumericCount = new AtomicInteger();
     private static final AtomicInteger filteredNumericCount = new AtomicInteger();
+    private static final AtomicInteger repeatedNumericCount = new AtomicInteger();
 
     /**
      * Tests filtering.
@@ -72,8 +60,10 @@ public class CustomEventManagerTest {
         em.registerEventListener(this);
         em.callEvent(new ClientReceiveNumericEvent(client, new DefaultServerMessage.NumericCommand(200, "", Collections.emptyList()), actor, "", 200, Collections.emptyList()));
         em.callEvent(new ClientReceiveNumericEvent(client, new DefaultServerMessage.NumericCommand(300, "", Collections.emptyList()), actor, "", 300, Collections.emptyList()));
-        Assertions.assertEquals(2, unfilteredNumericCount.get());
+        em.callEvent(new ClientReceiveNumericEvent(client, new DefaultServerMessage.NumericCommand(400, "", Collections.emptyList()), actor, "", 400, Collections.emptyList()));
+        Assertions.assertEquals(3, unfilteredNumericCount.get());
         Assertions.assertEquals(1, filteredNumericCount.get());
+        Assertions.assertEquals(2, repeatedNumericCount.get());
     }
 
     @Handler
@@ -85,5 +75,12 @@ public class CustomEventManagerTest {
     @NumericFilter(200)
     private void filteredNumeric(final ClientReceiveNumericEvent event) {
         filteredNumericCount.getAndIncrement();
+    }
+
+    @Handler
+    @NumericFilter(200)
+    @NumericFilter(300)
+    private void repeatedNumeric(final ClientReceiveNumericEvent event) {
+        repeatedNumericCount.getAndIncrement();
     }
 }

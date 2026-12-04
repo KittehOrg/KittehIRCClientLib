@@ -26,8 +26,6 @@ package org.kitteh.irc.client.library.feature.filter;
 import org.jspecify.annotations.NonNull;
 import org.kitteh.irc.client.library.event.helper.ServerMessageEvent;
 import org.kitteh.irc.lib.mbassador.listener.Filter;
-import org.kitteh.irc.lib.mbassador.listener.IMessageFilter;
-import org.kitteh.irc.lib.mbassador.subscription.SubscriptionContext;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Repeatable;
@@ -56,26 +54,15 @@ public @interface TagFilter {
     /**
      * Processes this annotation-based filter.
      */
-    class Processor implements FilterProcessor<ServerMessageEvent, TagFilter>, IMessageFilter<ServerMessageEvent> {
-        /**
-         * Constructs the processor.
-         */
-        public Processor() {
+    class Processor implements MultiFilter<ServerMessageEvent, TagFilter> {
+        @Override
+        public boolean accepts(@NonNull ServerMessageEvent event, @NonNull TagFilter tagFilter) {
+            return event.getTag(tagFilter.value()).isPresent();
         }
 
         @Override
-        public boolean accepts(@NonNull ServerMessageEvent event, @NonNull TagFilter[] tagFilters) {
-            for (TagFilter tagFilter : tagFilters) {
-                if (event.getTag(tagFilter.value()).isPresent()) {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        @Override
-        public boolean accepts(ServerMessageEvent event, SubscriptionContext context) {
-            return this.accepts(event, context.getHandler().getMethod().getAnnotationsByType(TagFilter.class));
+        public @NonNull Class<TagFilter> getAnnotationType() {
+            return TagFilter.class;
         }
     }
 

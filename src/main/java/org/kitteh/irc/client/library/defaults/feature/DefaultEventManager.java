@@ -37,21 +37,12 @@ import org.kitteh.irc.client.library.exception.KittehEventException;
 import org.kitteh.irc.client.library.exception.KittehNagException;
 import org.kitteh.irc.client.library.exception.KittehServerMessageException;
 import org.kitteh.irc.client.library.feature.EventManager;
-import org.kitteh.irc.client.library.feature.filter.CommandFilter;
-import org.kitteh.irc.client.library.feature.filter.EchoMessage;
-import org.kitteh.irc.client.library.feature.filter.FilterProcessor;
-import org.kitteh.irc.client.library.feature.filter.NumericFilter;
-import org.kitteh.irc.client.library.feature.filter.StandardReplyFilter;
-import org.kitteh.irc.client.library.feature.filter.ToSelfOnly;
 import org.kitteh.irc.client.library.util.Sanity;
 import org.kitteh.irc.client.library.util.ToStringer;
 
-import java.lang.annotation.Annotation;
 import java.lang.reflect.InvocationTargetException;
 import java.util.HashSet;
-import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Default implementation of {@link EventManager}.
@@ -94,7 +85,6 @@ public class DefaultEventManager implements EventManager {
 
     private final MBassador<Object> bus;
     private final Client client;
-    private final Map<Class<? extends Annotation>, FilterProcessor<?, ? extends Annotation>> filters = new ConcurrentHashMap<>();
     private final Set<Object> listeners = new HashSet<>();
 
     /**
@@ -105,19 +95,12 @@ public class DefaultEventManager implements EventManager {
     @SuppressWarnings("this-escape")
     public DefaultEventManager(@NonNull Client client) {
         BusConfiguration configuration = new BusConfiguration()
-                .addFeature(Feature.SyncPubSub.Default().setSubscriptionFactory(new FilteringSubscriptionFactory(this.filters)))
+                .addFeature(Feature.SyncPubSub.Default())
                 .addFeature(Feature.AsynchronousHandlerInvocation.Default())
                 .addFeature(Feature.AsynchronousMessageDispatch.Default())
                 .addPublicationErrorHandler(new Exceptional(client));
         this.bus = new MBassador<>(configuration);
         this.client = client;
-        // Defaults!
-        this.registerAnnotationFilter(CommandFilter.class, new CommandFilter.Processor());
-        this.registerAnnotationFilter(EchoMessage.class, new EchoMessage.Processor());
-        this.registerAnnotationFilter(NumericFilter.class, new NumericFilter.Processor());
-        this.registerAnnotationFilter(StandardReplyFilter.class, new StandardReplyFilter.Processor());
-        this.registerAnnotationFilter(ToSelfOnly.class, new ToSelfOnly.Processor());
-
         this.registerEventListener(this);
     }
 
@@ -133,16 +116,6 @@ public class DefaultEventManager implements EventManager {
     @Override
     public synchronized @NonNull Set<Object> getRegisteredEventListeners() {
         return new HashSet<>(this.listeners);
-    }
-
-    @Override
-    public @NonNull Map<Class<? extends Annotation>, FilterProcessor<?, ? extends Annotation>> getAnnotationFilters() {
-        return Map.copyOf(this.filters);
-    }
-
-    @Override
-    public <A extends Annotation> void registerAnnotationFilter(Class<A> annotationClass, FilterProcessor<?, A> filterProcessor) {
-        this.filters.put(annotationClass, filterProcessor);
     }
 
     @Override

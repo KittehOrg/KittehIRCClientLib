@@ -26,8 +26,6 @@ package org.kitteh.irc.client.library.feature.filter;
 import org.jspecify.annotations.NonNull;
 import org.kitteh.irc.client.library.event.client.ClientReceiveCommandEvent;
 import org.kitteh.irc.lib.mbassador.listener.Filter;
-import org.kitteh.irc.lib.mbassador.listener.IMessageFilter;
-import org.kitteh.irc.lib.mbassador.subscription.SubscriptionContext;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Repeatable;
@@ -56,26 +54,15 @@ public @interface CommandFilter {
     /**
      * Processes this annotation-based filter.
      */
-    class Processor implements FilterProcessor<ClientReceiveCommandEvent, CommandFilter>, IMessageFilter<ClientReceiveCommandEvent> {
-        /**
-         * Constructs the processor.
-         */
-        public Processor() {
+    class Processor implements MultiFilter<ClientReceiveCommandEvent, CommandFilter> {
+        @Override
+        public boolean accepts(@NonNull ClientReceiveCommandEvent event, @NonNull CommandFilter commandFilter) {
+            return commandFilter.value().equalsIgnoreCase(event.getCommand());
         }
 
         @Override
-        public boolean accepts(@NonNull ClientReceiveCommandEvent event, @NonNull CommandFilter[] commandFilters) {
-            for (CommandFilter commandFilter : commandFilters) {
-                if (commandFilter.value().equalsIgnoreCase(event.getCommand())) {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        @Override
-        public boolean accepts(ClientReceiveCommandEvent event, SubscriptionContext context) {
-            return this.accepts(event, context.getHandler().getMethod().getAnnotationsByType(CommandFilter.class));
+        public @NonNull Class<CommandFilter> getAnnotationType() {
+            return CommandFilter.class;
         }
     }
 

@@ -26,10 +26,7 @@ package org.kitteh.irc.client.library.feature;
 import org.jspecify.annotations.NonNull;
 import org.kitteh.irc.client.library.Client;
 import org.kitteh.irc.lib.mbassador.listener.Handler;
-import org.kitteh.irc.client.library.feature.filter.FilterProcessor;
 
-import java.lang.annotation.Annotation;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -51,25 +48,6 @@ public interface EventManager {
      * @return a set of objects
      */
     @NonNull Set<Object> getRegisteredEventListeners();
-
-    /**
-     * Gets a map of all registered annotation filters.
-     *
-     * @return a map of annotations to annotation filter processors
-     */
-    @NonNull Map<Class<? extends Annotation>, FilterProcessor<?, ? extends Annotation>> getAnnotationFilters();
-
-    /**
-     * Registers an annotation to be used in filtering events if present on
-     * a handler method. Annotations are only processed on listeners
-     * registered after they are added, so add all annotations prior to
-     * registering any listeners.
-     *
-     * @param annotationClass annotation to register
-     * @param filterProcessor filter processor to process such annotations
-     * @param <A> annotation type
-     */
-    <A extends Annotation> void registerAnnotationFilter(Class<A> annotationClass, FilterProcessor<?, A> filterProcessor);
 
     /**
      * Registers annotated with {@link Handler} with sync invocation,
